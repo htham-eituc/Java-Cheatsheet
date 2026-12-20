@@ -1,0 +1,1882 @@
+\section{Java Swing -- Tổng quan và kiến trúc}
+
+\subsection{Kiến trúc chương trình Swing}
+
+Swing là thư viện xây dựng giao diện đồ họa (GUI) cho Java,
+hoạt động theo mô hình lập trình hướng sự kiện
+(Event-driven Programming).
+
+Một chương trình Swing gồm các thành phần chính:
+
+\begin{itemize}
+    \item \textbf{Container:} Chứa và tổ chức các thành phần
+    giao diện, ví dụ JFrame, JPanel, JDialog.
+    \item \textbf{Component:} Thành phần tương tác hoặc hiển
+    thị dữ liệu, ví dụ JButton, JTextField, JLabel, JTable.
+    \item \textbf{Layout Manager:} Quản lý vị trí và kích
+    thước của các component bên trong container.
+    \item \textbf{Event Listener:} Lắng nghe sự kiện và gọi
+    phương thức xử lý tương ứng.
+    \item \textbf{Business Logic:} Thực hiện các nghiệp vụ
+    như tính toán, kiểm tra dữ liệu, đọc ghi file.
+    \item \textbf{Worker:} Xử lý các tác vụ tốn thời gian
+    trên background thread.
+\end{itemize}
+
+Cấu trúc phân cấp giao diện:
+
+\begin{verbatim}
+JFrame
+  |-- JPanel
+  |     |-- JLabel
+  |     |-- JTextField
+  |     |-- JButton
+  |-- JPanel
+        |-- JScrollPane
+              |-- JTable
+\end{verbatim}
+
+JFrame là cửa sổ chính. JPanel là container trung gian,
+cho phép nhóm các component và sử dụng layout riêng.
+Một JFrame có thể chứa nhiều JPanel lồng nhau.
+
+\textbf{Minh họa cây component:}
+\begin{center}
+\swingcell{JFrame}{.72\linewidth}{.36cm}\\[-1pt]
+\textcolor{javablue}{$\downarrow$}\\[-1pt]
+\swingcell{JPanel -- container}{.72\linewidth}{.36cm}\\[-1pt]
+\textcolor{javablue}{$\downarrow$}\\[-1pt]
+\begin{tabular}{cc}
+\swingcell{JLabel \quad JTextField \quad JButton}{.39\linewidth}{.52cm} &
+\swingcell{JScrollPane $\rightarrow$ JTable}{.29\linewidth}{.52cm}
+\end{tabular}
+\end{center}
+
+\subsection{Layout Manager}
+
+\begin{itemize}
+    \item \textbf{FlowLayout:} Sắp xếp component liên tiếp
+    theo hàng, tự xuống dòng khi hết chỗ. Là layout mặc
+    định của JPanel.
+
+    \item \textbf{GridLayout:} Chia container thành các ô
+    có kích thước bằng nhau. Phù hợp với form nhập liệu.
+
+    \item \textbf{BorderLayout:} Chia container thành
+    5 vùng NORTH, SOUTH, EAST, WEST, CENTER.
+    Là layout mặc định của content pane của JFrame.
+
+    \item \textbf{BoxLayout:} Sắp xếp component theo một
+    trục ngang (X\_AXIS) hoặc dọc (Y\_AXIS).
+
+    \item \textbf{GridBagLayout:} Bố trí theo lưới linh
+    hoạt, cho phép component có kích thước khác nhau.
+
+    \item \textbf{CardLayout:} Chứa nhiều panel nhưng chỉ
+    hiển thị một panel tại một thời điểm. Phù hợp với
+    chương trình có nhiều màn hình.
+
+    \item \textbf{Absolute Layout:} Sử dụng setLayout(null)
+    và setBounds() để xác định vị trí, kích thước tuyệt đối.
+    Không thích ứng tốt khi thay đổi kích thước cửa sổ.
+\end{itemize}
+
+Có thể kết hợp nhiều layout bằng cách lồng các JPanel
+vào nhau.
+
+\textbf{Minh họa BorderLayout} (5 vùng của content pane):
+\begin{center}
+\begin{tabular}{c}
+\swingcell{NORTH}{.75\linewidth}{.42cm}\\[-1pt]
+\begin{tabular}{ccc}
+\swingcell{WEST}{.15\linewidth}{.72cm} &
+\swingcell{CENTER}{.40\linewidth}{.72cm} &
+\swingcell{EAST}{.15\linewidth}{.72cm}
+\end{tabular}\\[-1pt]
+\swingcell{SOUTH}{.75\linewidth}{.42cm}
+\end{tabular}
+\end{center}
+
+\textbf{Hai layout thường gặp:}
+\begin{center}
+\begin{tabular}{c}
+FlowLayout: \swingcell{A}{.12\linewidth}{.35cm}\;\swingcell{B}{.12\linewidth}{.35cm}\;\swingcell{C}{.12\linewidth}{.35cm}\\[3pt]
+GridLayout (2 $\times$ 2):\\[-1pt]
+\begin{tabular}{cc}
+\swingcell{A}{.22\linewidth}{.35cm} & \swingcell{B}{.22\linewidth}{.35cm}\\[-1pt]
+\swingcell{C}{.22\linewidth}{.35cm} & \swingcell{D}{.22\linewidth}{.35cm}
+\end{tabular}
+\end{tabular}
+\end{center}
+
+\textbf{BoxLayout:} X\_AXIS xếp theo hàng, Y\_AXIS xếp theo cột.
+\begin{center}
+\begin{tabular}{cc}
+X\_AXIS: & Y\_AXIS:\\[-1pt]
+\begin{tabular}{ccc}
+\swingcell{A}{.13\linewidth}{.34cm} & \swingcell{B}{.13\linewidth}{.34cm} & \swingcell{C}{.13\linewidth}{.34cm}
+\end{tabular} &
+\begin{tabular}{c}
+\swingcell{A}{.20\linewidth}{.34cm}\\[-1pt]
+\swingcell{B}{.20\linewidth}{.34cm}\\[-1pt]
+\swingcell{C}{.20\linewidth}{.34cm}
+\end{tabular}
+\end{tabular}
+\end{center}
+
+\textbf{GridBagLayout:} ô có thể rộng/cao khác nhau và có thể chiếm nhiều cột.
+\begin{center}
+\begin{tabular}{ccc}
+\swingcell{A}{.20\linewidth}{.38cm} & \multicolumn{2}{c}{\swingcell{B -- span 2 cột}{.42\linewidth}{.38cm}}\\[-1pt]
+\swingcell{C}{.20\linewidth}{.38cm} & \swingcell{D}{.20\linewidth}{.38cm} & \swingcell{E}{.20\linewidth}{.38cm}
+\end{tabular}
+\end{center}
+
+\textbf{CardLayout:} nhiều màn hình cùng vùng, chỉ card hiện tại được nhìn thấy.
+\begin{center}
+\swingcell{Card 1 -- đang hiển thị}{.58\linewidth}{.48cm}\\[-1pt]
+\swingcell{Card 2 -- ẩn}{.28\linewidth}{.38cm}\quad
+\swingcell{Card 3 -- ẩn}{.28\linewidth}{.38cm}
+\end{center}
+
+\textbf{Absolute layout:} component được đặt tại tọa độ cố định bằng setBounds().
+\begin{center}
+\setlength{\unitlength}{1mm}
+\begin{picture}(72,22)
+  \put(0,0){\framebox(72,22){}}
+  \put(4,13){\framebox(22,6){\scriptsize JLabel}}
+  \put(34,13){\framebox(32,6){\scriptsize JTextField}}
+  \put(43,3){\framebox(22,6){\scriptsize JButton}}
+\end{picture}
+\end{center}
+
+\subsection{Các thành phần giao diện thường dùng}
+
+\begin{itemize}
+    \item \textbf{JLabel:} Hiển thị văn bản hoặc hình ảnh.
+    \item \textbf{JTextField:} Nhập văn bản một dòng.
+    \item \textbf{JPasswordField:} Nhập mật khẩu.
+    \item \textbf{JTextArea:} Nhập hoặc hiển thị nhiều dòng.
+    \item \textbf{JButton:} Thực hiện hành động khi nhấn.
+    \item \textbf{JCheckBox:} Lựa chọn độc lập, có thể chọn
+    nhiều giá trị.
+    \item \textbf{JRadioButton:} Lựa chọn một giá trị trong
+    nhóm khi kết hợp với ButtonGroup.
+    \item \textbf{JComboBox:} Danh sách lựa chọn dạng dropdown.
+    \item \textbf{JList:} Hiển thị danh sách các phần tử.
+    \item \textbf{JTable:} Hiển thị dữ liệu dạng bảng.
+    \item \textbf{JTree:} Hiển thị dữ liệu phân cấp dạng cây.
+    \item \textbf{JScrollPane:} Cung cấp thanh cuộn.
+    \item \textbf{JFileChooser:} Hộp thoại chọn file/thư mục.
+    \item \textbf{JOptionPane:} Hộp thoại thông báo, xác nhận,
+    nhập dữ liệu.
+    \item \textbf{JProgressBar:} Hiển thị tiến trình xử lý.
+    \item \textbf{JMenuBar, JMenu, JMenuItem:} Xây dựng menu.
+    \item \textbf{JTabbedPane:} Chia giao diện thành các tab.
+    \item \textbf{JDialog:} Cửa sổ phụ, có thể chặn tương tác
+    với cửa sổ chính nếu là modal dialog.
+\end{itemize}
+
+\tikzset{
+  every picture/.append style={font=\scriptsize\sffamily, line width=0.4pt},
+  box/.style={draw=black!70, fill=white},
+  titlebar/.style={draw=black!70, fill=gray!25},
+  btn/.style={draw=black!70, fill=gray!15, rounded corners=2pt}
+}
+
+\newcommand{\JLabel}{\begin{tikzpicture}
+  \node[anchor=west,font=\small\sffamily] at (0,0) {Username:};
+\end{tikzpicture}}
+
+\newcommand{\JTextField}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3,0.55);
+  \node[anchor=west,inner sep=0] (t) at (0.1,0.275) {Nguyen Van A};
+  \draw[line width=0.6pt] ([xshift=1.5pt,yshift=-5pt]t.east) -- ([xshift=1.5pt,yshift=5pt]t.east);
+\end{tikzpicture}}
+
+\newcommand{\JPasswordField}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3,0.55);
+  \node[anchor=west] at (0.1,0.275) {$\bullet\bullet\bullet\bullet\bullet\bullet\bullet\bullet$};
+\end{tikzpicture}}
+
+\newcommand{\JTextArea}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3.4,1.3);
+  \node[anchor=west] at (0.1,1.05) {Dong 1: Xin chao};
+  \node[anchor=west] at (0.1,0.7) {Dong 2: Day la nhieu dong};
+  \node[anchor=west] at (0.1,0.35) {Dong 3: ...};
+\end{tikzpicture}}
+
+\newcommand{\JButton}{\begin{tikzpicture}
+  \node[btn,minimum width=1.6cm,minimum height=0.6cm] at (0,0) {OK};
+\end{tikzpicture}}
+
+\newcommand{\JCheckBox}{\begin{tikzpicture}
+  \foreach \y/\t/\c in {0.9/Java/1, 0.45/Python/1, 0/C++/0}{
+    \draw[box] (0,\y) rectangle (0.3,\y+0.3);
+    \ifnum\c=1
+      \draw[line width=0.8pt] (0.05,\y+0.15)--(0.12,\y+0.06)--(0.26,\y+0.25);
+    \fi
+    \node[anchor=west] at (0.4,\y+0.15) {\t};
+  }
+\end{tikzpicture}}
+
+\newcommand{\JRadioButton}{\begin{tikzpicture}
+  \foreach \y/\t/\c in {0.9/Nam/1, 0.45/Nu/0, 0/Khac/0}{
+    \draw[box] (0.15,\y+0.15) circle (0.15);
+    \ifnum\c=1 \fill (0.15,\y+0.15) circle (0.07); \fi
+    \node[anchor=west] at (0.4,\y+0.15) {\t};
+  }
+\end{tikzpicture}}
+
+\newcommand{\JComboBox}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3,0.55);
+  \draw[fill=gray!20] (2.55,0) rectangle (3,0.55);
+  \fill (2.65,0.35)--(2.9,0.35)--(2.775,0.18)--cycle;
+  \node[anchor=west] at (0.1,0.275) {Ha Noi};
+\end{tikzpicture}}
+
+\newcommand{\JList}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (2.4,1.4);
+  \fill[blue!20] (0.03,0.5) rectangle (2.37,0.9);
+  \node[anchor=west] at (0.1,1.15) {Item 1};
+  \node[anchor=west] at (0.1,0.7) {Item 2};
+  \node[anchor=west] at (0.1,0.25) {Item 3};
+\end{tikzpicture}}
+
+\newcommand{\JTable}{\begin{tikzpicture}
+  \fill[gray!25] (0,1.2) rectangle (3.6,1.6);
+  \draw[box,fill=none] (0,0) rectangle (3.6,1.6);
+  \foreach \y in {0.4,0.8,1.2}{\draw[black!50] (0,\y)--(3.6,\y);}
+  \foreach \x in {1.2,2.4}{\draw[black!50] (\x,0)--(\x,1.6);}
+  \foreach \x/\t in {0.6/ID,1.8/Name,3.0/Age}{\node[font=\bfseries\scriptsize] at (\x,1.4) {\t};}
+  \foreach \y/\a/\b/\c in {1.0/1/An/20, 0.6/2/Binh/21, 0.2/3/Chi/19}{
+    \node at (0.6,\y) {\a}; \node at (1.8,\y) {\b}; \node at (3.0,\y) {\c};
+  }
+\end{tikzpicture}}
+
+\newcommand{\JTree}{\begin{tikzpicture}
+  \draw[black!60] (0.15,1.25)--(0.15,0.2);
+  \draw[black!60] (0.15,1.0)--(0.45,1.0);
+  \draw[black!60] (0.15,0.2)--(0.45,0.2);
+  \draw[black!60] (0.65,0.85)--(0.65,0.6)--(0.95,0.6);
+  \node[anchor=west] at (0,1.4) {\textbf{Root}};
+  \node[anchor=west] at (0.5,1.0) {src};
+  \node[anchor=west] at (1.0,0.6) {Main.java};
+  \node[anchor=west] at (0.5,0.2) {docs};
+\end{tikzpicture}}
+
+\newcommand{\JScrollPane}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3,1.4);
+  \draw[fill=gray!15] (2.7,0) rectangle (3,1.4);
+  \draw[fill=gray!55] (2.74,0.55) rectangle (2.96,1.3);
+  \foreach \y in {1.15,0.85,0.55,0.25}{\draw[black!40,line width=1pt] (0.15,\y)--(2.4,\y);}
+\end{tikzpicture}}
+
+\newcommand{\JFileChooser}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (4.4,2.4);
+  \draw[titlebar] (0,2.1) rectangle (4.4,2.4);
+  \node at (2.2,2.25) {Open};
+  \node[anchor=west] at (0.1,1.85) {Look in:};
+  \draw[box] (1,1.7) rectangle (4.3,2.0);
+  \node[anchor=west] at (1.1,1.85) {C:/Users/Docs};
+  \draw[box] (0.1,0.5) rectangle (4.3,1.55);
+  \fill[yellow!70!orange] (0.2,1.15) rectangle (0.45,1.35);
+  \node[anchor=west] at (0.55,1.25) {Project};
+  \draw[black!60] (0.2,0.85) rectangle (0.4,1.05);
+  \node[anchor=west] at (0.55,0.95) {data.txt};
+  \draw[black!60] (0.2,0.6) rectangle (0.4,0.8);
+  \node[anchor=west] at (0.55,0.65) {App.java};
+  \node[btn,minimum width=0.8cm,minimum height=0.3cm] at (3.0,0.25) {Open};
+  \node[btn,minimum width=0.8cm,minimum height=0.3cm] at (3.9,0.25) {Cancel};
+\end{tikzpicture}}
+
+\newcommand{\JOptionPane}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (4,1.7);
+  \draw[titlebar] (0,1.4) rectangle (4,1.7);
+  \node[anchor=west] at (0.1,1.55) {Confirm};
+  \draw[fill=blue!15] (0.55,0.85) circle (0.28);
+  \node[font=\bfseries\small\sffamily] at (0.55,0.85) {?};
+  \node[anchor=west] at (1.05,0.85) {Do you want to save?};
+  \node[btn,minimum width=0.9cm,minimum height=0.35cm] at (1.4,0.3) {Yes};
+  \node[btn,minimum width=0.9cm,minimum height=0.35cm] at (2.5,0.3) {No};
+\end{tikzpicture}}
+
+\newcommand{\JProgressBar}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3.5,0.45);
+  \fill[blue!50] (0.02,0.02) rectangle (2.1,0.43);
+  \node at (1.75,0.225) {60\%};
+\end{tikzpicture}}
+
+\newcommand{\JMenu}{\begin{tikzpicture}
+  \draw[box,fill=gray!12] (0,1.6) rectangle (3.6,2.0);
+  \fill[blue!20] (0.05,1.63) rectangle (0.75,1.97);
+  \node[anchor=west] at (0.15,1.8) {File};
+  \node[anchor=west] at (1.0,1.8) {Edit};
+  \node[anchor=west] at (1.8,1.8) {Help};
+  \draw[box] (0.05,0.2) rectangle (1.7,1.6);
+  \node[anchor=west] at (0.15,1.4) {New};
+  \node[anchor=west] at (0.15,1.1) {Open};
+  \node[anchor=west] at (0.15,0.8) {Save};
+  \draw[black!50] (0.1,0.58)--(1.65,0.58);
+  \node[anchor=west] at (0.15,0.36) {Exit};
+\end{tikzpicture}}
+
+\newcommand{\JTabbedPane}{\begin{tikzpicture}
+  \draw[box] (0,0) rectangle (3.6,1.2);
+  \draw[box,fill=gray!20] (1.1,1.2) rectangle (2.2,1.5);
+  \draw[box,fill=gray!20] (2.2,1.2) rectangle (3.3,1.5);
+  \draw[box] (0,1.2) rectangle (1.1,1.55);
+  \draw[white,line width=1pt] (0.03,1.2)--(1.07,1.2);
+  \node at (0.55,1.375) {General};
+  \node at (1.65,1.35) {Edit};
+  \node at (2.75,1.35) {About};
+  \node at (1.8,0.6) {Noi dung tab};
+\end{tikzpicture}}
+
+\newcommand{\JDialog}{\begin{tikzpicture}
+  \draw[draw=black!40,fill=gray!10] (0,0) rectangle (4.2,2.2);
+  \draw[draw=black!40,fill=gray!30] (0,1.9) rectangle (4.2,2.2);
+  \node[text=black!50] at (1.2,2.05) {Main window (bi chan)};
+  \draw[box,line width=0.8pt] (1.0,0.1) rectangle (4.0,1.65);
+  \draw[draw=black!70,fill=blue!20] (1.0,1.4) rectangle (4.0,1.65);
+  \node[anchor=west] at (1.1,1.525) {Dialog};
+  \node at (3.85,1.525) {$\times$};
+  \node[anchor=west] at (1.15,1.05) {Name:};
+  \draw[box] (1.8,0.9) rectangle (3.85,1.2);
+  \node[btn,minimum width=0.9cm,minimum height=0.3cm] at (2.5,0.35) {OK};
+\end{tikzpicture}}
+% >>> HẾT PREAMBLE <<<
+
+% Minh họa trực quan cho các component Swing.
+\onecolumn
+\textbf{Hình minh họa component thường dùng:}
+% >>> COPY TỪ ĐÂY (PHẦN NỘI DUNG) <<<
+\setlength{\LTpre}{0pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{longtable}{@{}m{0.5\textwidth} >{\centering\arraybackslash}m{0.45\textwidth}@{}}
+\textbf{JLabel:} Hiển thị văn bản hoặc hình ảnh. & \JLabel \\[2pt]
+\textbf{JTextField:} Nhập văn bản một dòng. & \JTextField \\[2pt]
+\textbf{JPasswordField:} Nhập mật khẩu. & \JPasswordField \\[2pt]
+\textbf{JTextArea:} Nhập hoặc hiển thị nhiều dòng. & \JTextArea \\[2pt]
+\textbf{JButton:} Thực hiện hành động khi nhấn. & \JButton \\[2pt]
+\textbf{JCheckBox:} Lựa chọn độc lập, có thể chọn nhiều giá trị. & \JCheckBox \\[2pt]
+\textbf{JRadioButton:} Lựa chọn một giá trị trong nhóm khi kết hợp với ButtonGroup. & \JRadioButton \\[2pt]
+\textbf{JComboBox:} Danh sách lựa chọn dạng dropdown. & \JComboBox \\[2pt]
+\textbf{JList:} Hiển thị danh sách các phần tử. & \JList \\[2pt]
+\textbf{JTable:} Hiển thị dữ liệu dạng bảng. & \JTable \\[2pt]
+\textbf{JTree:} Hiển thị dữ liệu phân cấp dạng cây. & \JTree \\[2pt]
+\textbf{JScrollPane:} Cung cấp thanh cuộn. & \JScrollPane \\[2pt]
+\textbf{JFileChooser:} Hộp thoại chọn file/thư mục. & \JFileChooser \\[2pt]
+\textbf{JOptionPane:} Hộp thoại thông báo, xác nhận, nhập dữ liệu. & \JOptionPane \\[2pt]
+\textbf{JProgressBar:} Hiển thị tiến trình xử lý. & \JProgressBar \\[2pt]
+\textbf{JMenuBar, JMenu, JMenuItem:} Xây dựng menu. & \JMenu \\[2pt]
+\textbf{JTabbedPane:} Chia giao diện thành các tab. & \JTabbedPane \\[2pt]
+\textbf{JDialog:} Cửa sổ phụ, có thể chặn tương tác với cửa sổ chính nếu là modal dialog. & \JDialog \\
+\end{longtable}
+% >>> HẾT NỘI DUNG <<<
+\twocolumn
+
+\subsection{Lập trình hướng sự kiện}
+
+Chương trình không thực hiện các chức năng theo một trình
+tự cố định mà phản ứng với sự kiện do người dùng tạo ra.
+
+Mô hình xử lý sự kiện:
+
+\begin{verbatim}
+Event Source -> Event -> Event Listener
+                    -> Handler
+\end{verbatim}
+
+\begin{itemize}
+    \item \textbf{Event Source:} Component phát sinh sự kiện.
+    \item \textbf{Event:} Đối tượng chứa thông tin sự kiện.
+    \item \textbf{Event Listener:} Đối tượng lắng nghe sự kiện.
+    \item \textbf{Event Handler:} Logic được thực hiện khi
+    sự kiện xảy ra.
+\end{itemize}
+
+Các listener thường dùng:
+
+\begin{itemize}
+    \item ActionListener: Nhấn nút, chọn menu, Enter trong
+    JTextField hoặc thay đổi lựa chọn JComboBox.
+    \item ItemListener: Thay đổi trạng thái lựa chọn.
+    \item MouseListener: Nhấn, thả, click chuột.
+    \item KeyListener: Nhấn hoặc thả phím.
+    \item DocumentListener: Thay đổi nội dung văn bản.
+    \item ListSelectionListener: Thay đổi dòng được chọn
+    trong JList hoặc JTable.
+    \item WindowListener: Các sự kiện của cửa sổ.
+    \item ChangeListener: Thay đổi giá trị của JSlider,
+    JSpinner hoặc trạng thái của một số component.
+    \item PropertyChangeListener: Thay đổi thuộc tính
+    của đối tượng, ví dụ progress của SwingWorker.
+\end{itemize}
+
+\subsection{Liên kết giao diện và logic xử lý}
+
+Các component không tự thực hiện nghiệp vụ.
+Lập trình viên phải liên kết chúng với logic thông qua
+listener và các phương thức đọc/ghi dữ liệu.
+
+\begin{verbatim}
+User
+  -> ActionListener
+  -> Read input (getText, getSelectedItem)
+  -> Validate input
+  -> Process data
+  -> Update UI (setText, setValue, addRow)
+\end{verbatim}
+
+Các phương thức thường dùng:
+
+\begin{itemize}
+    \item getText(): Lấy nội dung văn bản.
+    \item setText(): Thay đổi nội dung văn bản.
+    \item getSelectedItem(): Lấy phần tử được chọn.
+    \item isSelected(): Kiểm tra trạng thái lựa chọn.
+    \item getSelectedRow(): Lấy chỉ số dòng được chọn.
+    \item setEnabled(): Cho phép hoặc vô hiệu hóa tương tác.
+    \item setVisible(): Hiển thị hoặc ẩn component.
+    \item setValue(): Cập nhật giá trị của component.
+    \item addActionListener(): Đăng ký xử lý sự kiện.
+\end{itemize}
+
+\subsection{Event Dispatch Thread (EDT)}
+
+EDT là thread chuyên xử lý sự kiện và cập nhật giao diện
+Swing. Phần lớn thao tác với Swing component phải được
+thực hiện trên EDT.
+
+\begin{itemize}
+    \item Các sự kiện từ ActionListener được xử lý trên EDT.
+    \item EDT thực hiện các tác vụ giao diện lần lượt.
+    \item Nếu EDT bị chiếm dụng bởi một tác vụ kéo dài,
+    giao diện không thể phản hồi hoặc vẽ lại kịp thời.
+    \item SwingUtilities.invokeLater() đưa một tác vụ
+    vào hàng đợi xử lý của EDT.
+\end{itemize}
+
+Không nên thực hiện trực tiếp trên EDT các tác vụ như:
+đọc ghi file lớn, truy vấn cơ sở dữ liệu, kết nối socket,
+gửi HTTP request hoặc tính toán kéo dài.
+
+\subsection{SwingWorker và xử lý đa luồng}
+
+SwingWorker cho phép thực hiện tác vụ trên background
+thread và cập nhật kết quả an toàn trên EDT.
+
+Cấu trúc tổng quát: SwingWorker<T, V>.
+
+\begin{itemize}
+    \item T: Kiểu dữ liệu kết quả cuối cùng.
+    \item V: Kiểu dữ liệu trung gian.
+    \item Void: Sử dụng khi không cần dữ liệu tương ứng.
+\end{itemize}
+
+Các phương thức quan trọng:
+
+\begin{itemize}
+    \item execute(): Khởi chạy worker.
+    \item doInBackground(): Thực hiện tác vụ trên
+    background thread và trả về kết quả kiểu T.
+    \item done(): Được gọi trên EDT khi worker kết thúc.
+    \item get(): Lấy kết quả hoặc phát hiện lỗi xảy ra
+    trong doInBackground().
+    \item publish(V...): Gửi dữ liệu trung gian.
+    \item process(List<V>): Nhận dữ liệu trung gian
+    và cập nhật giao diện trên EDT.
+    \item setProgress(int): Cập nhật thuộc tính progress
+    trong khoảng 0--100.
+    \item cancel(boolean): Yêu cầu hủy worker.
+    \item isCancelled(): Kiểm tra worker đã bị hủy chưa.
+\end{itemize}
+
+Luồng thực thi:
+
+\begin{verbatim}
+EDT: ActionListener
+     -> Read input
+     -> Create Worker
+     -> execute()
+
+Background Thread:
+     -> doInBackground()
+     -> Process data
+     -> return result
+
+EDT:
+     -> done()
+     -> get()
+     -> Update UI
+\end{verbatim}
+
+Worker chỉ được thực thi một lần. Muốn thực hiện tác vụ
+mới phải tạo đối tượng SwingWorker mới.
+
+Không gọi get() ngay sau execute() trên EDT vì get()
+có thể chặn EDT trong lúc chờ kết quả.
+
+\subsection{Cập nhật tiến trình và dữ liệu trung gian}
+
+Có hai cơ chế chính:
+
+\begin{itemize}
+    \item \textbf{setProgress() và PropertyChangeListener:}
+    Phù hợp khi cần hiển thị phần trăm hoàn thành.
+    Worker thay đổi thuộc tính progress, listener nhận
+    sự kiện và cập nhật JProgressBar.
+
+    \item \textbf{publish() và process():}
+    Phù hợp khi cần hiển thị dữ liệu trong quá trình
+    xử lý, ví dụ log, kết quả tìm kiếm hoặc từng dòng
+    dữ liệu đọc được.
+\end{itemize}
+
+setProgress() không trực tiếp cập nhật JProgressBar.
+publish() không trực tiếp cập nhật component.
+Cả hai đều cung cấp cơ chế chuyển thông tin từ
+background thread sang EDT.
+
+\subsection{Các mô hình tổ chức chương trình}
+
+\textbf{Mô hình 1: Chương trình Swing đơn giản.}
+
+\begin{verbatim}
+GUI -> Event Handler -> Business Logic -> GUI
+\end{verbatim}
+
+Toàn bộ chương trình chạy trên một máy.
+Phù hợp với các tác vụ đơn giản, thời gian xử lý ngắn.
+
+\textbf{Mô hình 2: Swing kết hợp Worker.}
+
+\begin{verbatim}
+GUI (EDT)
+  -> Worker (Background Thread)
+  -> Business Logic / File / Database
+  -> done() / process()
+  -> GUI (EDT)
+\end{verbatim}
+
+Phù hợp với các tác vụ kéo dài nhưng không cần server.
+
+\textbf{Mô hình 3: Swing Client--Server.}
+
+\begin{verbatim}
+Client GUI
+  -> Worker
+  -> Socket
+       |
+       v
+ServerSocket
+  -> ClientHandler
+  -> Business Logic
+  -> File / Database
+  -> Response
+       |
+       v
+Client Worker
+  -> done()
+  -> GUI
+\end{verbatim}
+
+Client chịu trách nhiệm nhập liệu, gửi yêu cầu và hiển
+thị kết quả. Server chịu trách nhiệm xử lý nghiệp vụ,
+kiểm tra dữ liệu và quản lý dữ liệu dùng chung.
+
+\subsection{Client--Server và Multithreading}
+
+Trong mô hình Client--Server:
+
+\begin{itemize}
+    \item Socket: Đại diện cho kết nối TCP giữa hai phía.
+    \item ServerSocket: Lắng nghe kết nối tại một port.
+    \item accept(): Chờ và chấp nhận kết nối từ client.
+    \item InputStream: Nhận dữ liệu.
+    \item OutputStream: Gửi dữ liệu.
+    \item ClientHandler: Thread xử lý một kết nối client.
+\end{itemize}
+
+Phân biệt hai mục đích sử dụng đa luồng:
+
+\begin{itemize}
+    \item Client sử dụng SwingWorker để tránh chặn EDT
+    khi chờ server phản hồi.
+    \item Server sử dụng Thread để phục vụ đồng thời
+    nhiều client.
+\end{itemize}
+
+Hai phía phải thống nhất giao thức truyền nhận:
+kiểu dữ liệu, thứ tự dữ liệu và thời điểm phản hồi.
+
+Các loại stream thường dùng:
+
+\begin{itemize}
+    \item DataInputStream/DataOutputStream: Truyền dữ liệu
+    nguyên thủy và chuỗi bằng readInt(), writeInt(),
+    readUTF(), writeUTF().
+    \item ObjectInputStream/ObjectOutputStream: Truyền
+    đối tượng bằng readObject(), writeObject().
+    Đối tượng phải implements Serializable.
+    \item BufferedReader/PrintWriter: Truyền văn bản
+    theo từng dòng.
+    \item InputStream/OutputStream: Truyền dữ liệu byte,
+    phù hợp với truyền file.
+\end{itemize}
+
+\subsection{Đồng bộ hóa tài nguyên dùng chung}
+
+Khi nhiều thread cùng truy cập và thay đổi một tài nguyên,
+race condition có thể xảy ra.
+
+Ví dụ hai client đồng thời thêm sinh viên có cùng MSSV:
+cả hai thread đều kiểm tra chưa tồn tại trước khi thêm,
+dẫn đến dữ liệu bị trùng.
+
+Sử dụng synchronized để bảo vệ toàn bộ thao tác cần
+thực hiện nguyên tử:
+
+\begin{verbatim}
+Lock
+  -> Check duplicate
+  -> Update shared data
+  -> Save data
+Unlock
+\end{verbatim}
+
+\begin{itemize}
+    \item synchronized method: Khóa trên đối tượng hiện tại.
+    \item static synchronized method: Khóa trên đối tượng
+    Class tương ứng.
+    \item synchronized block: Khóa trên đối tượng được chỉ định.
+\end{itemize}
+
+Các thread phải sử dụng cùng một khóa khi truy cập tài
+nguyên cần bảo vệ.
+
+Không cần synchronized nếu mỗi thread chỉ xử lý dữ liệu
+riêng, không truy cập trạng thái có thể thay đổi dùng chung.
+
+\subsection{Các nguyên tắc cần nhớ}
+
+\begin{itemize}
+    \item Khởi tạo giao diện bằng SwingUtilities.invokeLater().
+    \item Đọc dữ liệu giao diện trước khi khởi chạy worker.
+    \item Thực hiện tác vụ kéo dài trong doInBackground().
+    \item Cập nhật giao diện trong done() hoặc process().
+    \item Dùng execute() để khởi chạy SwingWorker.
+    \item Dùng start() để khởi chạy Thread.
+    \item Không gọi trực tiếp run() để tạo thread mới.
+    \item Vô hiệu hóa nút thực hiện trong lúc worker chạy
+    nếu không cho phép nhiều tác vụ đồng thời.
+    \item Kiểm tra dữ liệu đầu vào trước khi xử lý.
+    \item Đồng bộ toàn bộ thao tác kiểm tra và cập nhật
+    tài nguyên dùng chung.
+    \item Đóng socket và stream sau khi sử dụng.
+\end{itemize}
+
+\section{Java Swing -- Các mẫu cài đặt}
+
+\subsection{Khung chương trình Swing cơ bản}
+
+\begin{lstlisting}[language=Java]
+public class MainFrame extends JFrame {
+    public MainFrame() {
+        setTitle("My Application");
+        setSize(400, 300);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        JPanel panel = new JPanel();
+        panel.add(new JLabel("Hello"));
+        add(panel);
+
+        setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new MainFrame());
+    }
+}
+\end{lstlisting}
+
+\begin{itemize}
+    \item setSize(): Dat kich thuoc cua so.
+    \item pack(): Tinh kich thuoc dua tren component.
+    \item setLocationRelativeTo(null): Can giua man hinh.
+    \item EXIT\_ON\_CLOSE: Ket thuc chuong trinh khi dong.
+    \item DISPOSE\_ON\_CLOSE: Giai phong cua so hien tai.
+    \item dispose(): Dong cua so bang code.
+\end{itemize}
+
+\subsection{Cài đặt các Layout Manager}
+
+\textbf{FlowLayout:}
+
+\begin{lstlisting}[language=Java]
+JPanel p = new JPanel(new FlowLayout());
+p.add(new JButton("Add"));
+p.add(new JButton("Edit"));
+p.add(new JButton("Delete"));
+\end{lstlisting}
+
+\textbf{GridLayout: Form nhập liệu.}
+
+\begin{lstlisting}[language=Java]
+JPanel p = new JPanel(new GridLayout(2, 2, 5, 5));
+p.add(new JLabel("Name"));
+p.add(new JTextField());
+p.add(new JLabel("Phone"));
+p.add(new JTextField());
+\end{lstlisting}
+
+\textbf{BorderLayout: Bố cục màn hình chính.}
+
+\begin{lstlisting}[language=Java]
+setLayout(new BorderLayout());
+
+add(new JLabel("Header"), BorderLayout.NORTH);
+add(new JPanel(), BorderLayout.WEST);
+add(new JPanel(), BorderLayout.CENTER);
+add(new JButton("Save"), BorderLayout.SOUTH);
+\end{lstlisting}
+
+\textbf{BoxLayout: Sắp xếp theo chiều dọc.}
+
+\begin{lstlisting}[language=Java]
+JPanel p = new JPanel();
+p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+
+p.add(new JButton("Add"));
+p.add(new JButton("Edit"));
+p.add(new JButton("Delete"));
+\end{lstlisting}
+
+\textbf{Absolute Layout: Vị trí tuyệt đối.}
+
+\begin{lstlisting}[language=Java]
+setLayout(null);
+
+JLabel lbl = new JLabel("Name");
+lbl.setBounds(10, 20, 80, 25);
+add(lbl);
+
+JTextField txt = new JTextField();
+txt.setBounds(100, 20, 200, 25);
+add(txt);
+\end{lstlisting}
+
+setBounds(x, y, width, height).
+
+\textbf{Kết hợp nhiều Layout:}
+
+\begin{lstlisting}[language=Java]
+setLayout(new BorderLayout());
+
+JPanel form = new JPanel(new GridLayout(2, 2));
+form.add(new JLabel("Name"));
+form.add(new JTextField());
+form.add(new JLabel("Phone"));
+form.add(new JTextField());
+
+JPanel buttons = new JPanel(new FlowLayout());
+buttons.add(new JButton("Save"));
+buttons.add(new JButton("Cancel"));
+
+add(form, BorderLayout.CENTER);
+add(buttons, BorderLayout.SOUTH);
+\end{lstlisting}
+
+\subsection{Nhập và hiển thị dữ liệu}
+
+\textbf{JTextField, JLabel, JPasswordField:}
+
+\begin{lstlisting}[language=Java]
+JTextField txtName = new JTextField(20);
+JLabel lbl = new JLabel("Result");
+JPasswordField txtPass = new JPasswordField(20);
+
+String name = txtName.getText().trim();
+char[] password = txtPass.getPassword();
+
+lbl.setText("Hello " + name);
+txtName.setText("");
+txtName.setEditable(false);
+\end{lstlisting}
+
+\textbf{JTextArea và JScrollPane:}
+
+\begin{lstlisting}[language=Java]
+JTextArea area = new JTextArea(10, 30);
+area.setLineWrap(true);
+area.setWrapStyleWord(true);
+
+add(new JScrollPane(area));
+
+area.append("New message\n");
+String content = area.getText();
+area.setText("");
+\end{lstlisting}
+
+\textbf{JComboBox:}
+
+\begin{lstlisting}[language=Java]
+JComboBox<String> cbo = new JComboBox<>(
+    new String[]{"Male", "Female"});
+
+String value = (String) cbo.getSelectedItem();
+int index = cbo.getSelectedIndex();
+
+cbo.addItem("Other");
+cbo.removeItem("Other");
+cbo.setSelectedIndex(0);
+\end{lstlisting}
+
+\textbf{JCheckBox:}
+
+\begin{lstlisting}[language=Java]
+JCheckBox chk = new JCheckBox("Remember me");
+
+boolean checked = chk.isSelected();
+chk.setSelected(true);
+\end{lstlisting}
+
+\textbf{JRadioButton và ButtonGroup:}
+
+\begin{lstlisting}[language=Java]
+JRadioButton male = new JRadioButton("Male", true);
+JRadioButton female = new JRadioButton("Female");
+
+ButtonGroup group = new ButtonGroup();
+group.add(male);
+group.add(female);
+
+add(male);
+add(female);
+
+String gender = male.isSelected() ? "Male" : "Female";
+\end{lstlisting}
+
+ButtonGroup quản lý trạng thái lựa chọn, không phải
+container. Vẫn phải add từng JRadioButton vào giao diện.
+
+\textbf{JSpinner và JSlider:}
+
+\begin{lstlisting}[language=Java]
+// Initial value, min, max, step
+JSpinner spinner = new JSpinner(
+    new SpinnerNumberModel(18, 0, 100, 1));
+
+int age = (Integer) spinner.getValue();
+
+JSlider slider = new JSlider(0, 100, 50);
+slider.setPaintLabels(true);
+slider.setPaintTicks(true);
+slider.setMajorTickSpacing(20);
+
+int value = slider.getValue();
+\end{lstlisting}
+
+\subsection{Đăng ký và xử lý sự kiện}
+
+\textbf{Cách 1: Lambda expression.}
+
+\begin{lstlisting}[language=Java]
+btn.addActionListener(e -> save());
+\end{lstlisting}
+
+\textbf{Cách 2: Anonymous class.}
+
+\begin{lstlisting}[language=Java]
+btn.addActionListener(new ActionListener() {
+    public void actionPerformed(ActionEvent e) {
+        save();
+    }
+});
+\end{lstlisting}
+
+\textbf{Cách 3: Implements ActionListener.}
+
+\begin{lstlisting}[language=Java]
+class MainFrame extends JFrame implements ActionListener {
+    JButton btnAdd = new JButton("Add");
+    JButton btnDelete = new JButton("Delete");
+
+    MainFrame() {
+        setLayout(new FlowLayout());
+        add(btnAdd);
+        add(btnDelete);
+
+        btnAdd.addActionListener(this);
+        btnDelete.addActionListener(this);
+    }
+
+    public void actionPerformed(ActionEvent e) {
+        if (e.getSource() == btnAdd)
+            System.out.println("Add");
+
+        if (e.getSource() == btnDelete)
+            System.out.println("Delete");
+    }
+}
+\end{lstlisting}
+
+\textbf{Sự kiện thay đổi lựa chọn:}
+
+\begin{lstlisting}[language=Java]
+cbo.addActionListener(e -> {
+    lbl.setText(cbo.getSelectedItem().toString());
+});
+
+chk.addItemListener(e -> {
+    btn.setEnabled(chk.isSelected());
+});
+
+slider.addChangeListener(e -> {
+    lbl.setText("" + slider.getValue());
+});
+\end{lstlisting}
+
+\textbf{Sự kiện Enter trong JTextField:}
+
+\begin{lstlisting}[language=Java]
+txtName.addActionListener(e -> save());
+\end{lstlisting}
+
+\textbf{Sự kiện double-click chuột:}
+
+\begin{lstlisting}[language=Java]
+table.addMouseListener(new MouseAdapter() {
+    public void mouseClicked(MouseEvent e) {
+        if (e.getClickCount() == 2) {
+            int row = table.getSelectedRow();
+            if (row != -1)
+                System.out.println(row);
+        }
+    }
+});
+\end{lstlisting}
+
+\textbf{Sự kiện thay đổi nội dung JTextField:}
+
+\begin{lstlisting}[language=Java]
+txtName.getDocument().addDocumentListener(
+    new DocumentListener() {
+        public void insertUpdate(DocumentEvent e) {
+            update();
+        }
+
+        public void removeUpdate(DocumentEvent e) {
+            update();
+        }
+
+        public void changedUpdate(DocumentEvent e) {
+            update();
+        }
+
+        void update() {
+            lbl.setText(txtName.getText());
+        }
+    }
+);
+\end{lstlisting}
+
+DocumentListener phù hợp với tìm kiếm tức thời hoặc
+kiểm tra dữ liệu khi người dùng đang nhập.
+
+\subsection{JOptionPane -- Hộp thoại}
+
+\begin{lstlisting}[language=Java]
+// Notification
+JOptionPane.showMessageDialog(this, "Success");
+
+// Error
+JOptionPane.showMessageDialog(this, "Invalid data",
+    "Error", JOptionPane.ERROR_MESSAGE);
+
+// Confirmation
+int choice = JOptionPane.showConfirmDialog(
+    this, "Delete?", "Confirm",
+    JOptionPane.YES_NO_OPTION);
+
+if (choice == JOptionPane.YES_OPTION) {
+    // Delete data
+}
+
+// Input
+String name = JOptionPane.showInputDialog(this, "Name:");
+
+if (name != null) {
+    // User did not cancel
+}
+\end{lstlisting}
+
+\subsection{JFileChooser -- Chọn tập tin và thư mục}
+
+\textbf{Chọn một file:}
+
+\begin{lstlisting}[language=Java]
+JFileChooser fc = new JFileChooser();
+
+if (fc.showOpenDialog(this)
+        == JFileChooser.APPROVE_OPTION) {
+    File file = fc.getSelectedFile();
+    String path = file.getAbsolutePath();
+}
+\end{lstlisting}
+
+\textbf{Chọn nhiều file hoặc thư mục:}
+
+\begin{lstlisting}[language=Java]
+JFileChooser fc = new JFileChooser();
+fc.setMultiSelectionEnabled(true);
+fc.setFileSelectionMode(
+    JFileChooser.FILES_AND_DIRECTORIES);
+
+if (fc.showOpenDialog(this)
+        == JFileChooser.APPROVE_OPTION) {
+    File[] files = fc.getSelectedFiles();
+}
+\end{lstlisting}
+
+\textbf{Chọn thư mục đích:}
+
+\begin{lstlisting}[language=Java]
+JFileChooser fc = new JFileChooser();
+fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+
+if (fc.showOpenDialog(this)
+        == JFileChooser.APPROVE_OPTION) {
+    File destination = fc.getSelectedFile();
+}
+\end{lstlisting}
+
+\textbf{Chọn đường dẫn lưu file:}
+
+\begin{lstlisting}[language=Java]
+JFileChooser fc = new JFileChooser();
+
+if (fc.showSaveDialog(this)
+        == JFileChooser.APPROVE_OPTION) {
+    File output = fc.getSelectedFile();
+}
+\end{lstlisting}
+
+\textbf{Lọc định dạng file:}
+
+\begin{lstlisting}[language=Java]
+fc.setFileFilter(new FileNameExtensionFilter(
+    "Images", "jpg", "png"));
+\end{lstlisting}
+
+JFileChooser chỉ cho phép chọn đường dẫn.
+Không tự thực hiện việc đọc, ghi hoặc copy file.
+
+\subsection{JList và DefaultListModel}
+
+DefaultListModel quản lý dữ liệu.
+JList chịu trách nhiệm hiển thị dữ liệu từ model.
+
+\begin{lstlisting}[language=Java]
+DefaultListModel<String> model = new DefaultListModel<>();
+JList<String> list = new JList<>(model);
+
+add(new JScrollPane(list));
+
+// Add
+model.addElement("Student A");
+model.addElement("Student B");
+
+// Read selected item
+String selected = list.getSelectedValue();
+int index = list.getSelectedIndex();
+
+// Edit
+if (index != -1)
+    model.set(index, "New name");
+
+// Delete
+if (index != -1)
+    model.remove(index);
+
+// Clear all
+model.clear();
+\end{lstlisting}
+
+\textbf{Xử lý sự kiện chọn phần tử:}
+
+\begin{lstlisting}[language=Java]
+list.addListSelectionListener(e -> {
+    if (!e.getValueIsAdjusting()) {
+        String value = list.getSelectedValue();
+        if (value != null)
+            txtName.setText(value);
+    }
+});
+\end{lstlisting}
+
+\subsection{JTable và DefaultTableModel}
+
+JTable hiển thị dữ liệu dạng bảng.
+DefaultTableModel lưu dữ liệu của các dòng và cột.
+
+\begin{lstlisting}[language=Java]
+String[] columns = {"ID", "Name", "Phone"};
+
+DefaultTableModel model =
+    new DefaultTableModel(columns, 0);
+
+JTable table = new JTable(model);
+add(new JScrollPane(table));
+
+// Add row
+model.addRow(new Object[]{"001", "An", "0123"});
+
+// Get selected row
+int row = table.getSelectedRow();
+
+if (row != -1) {
+    String id = model.getValueAt(row, 0).toString();
+    String name = model.getValueAt(row, 1).toString();
+
+    // Edit
+    model.setValueAt("New name", row, 1);
+
+    // Delete
+    model.removeRow(row);
+}
+
+// Clear table
+model.setRowCount(0);
+\end{lstlisting}
+
+\textbf{Đổ dữ liệu từ danh sách đối tượng vào JTable:}
+
+\begin{lstlisting}[language=Java]
+void loadTable(ArrayList<Student> students) {
+    model.setRowCount(0);
+
+    for (Student s : students) {
+        model.addRow(new Object[]{
+            s.id, s.name, s.phone
+        });
+    }
+}
+\end{lstlisting}
+
+\textbf{Hiển thị dữ liệu dòng được chọn lên form:}
+
+\begin{lstlisting}[language=Java]
+table.getSelectionModel().addListSelectionListener(e -> {
+    if (e.getValueIsAdjusting())
+        return;
+
+    int row = table.getSelectedRow();
+
+    if (row != -1) {
+        txtID.setText(table.getValueAt(row, 0).toString());
+        txtName.setText(table.getValueAt(row, 1).toString());
+        txtPhone.setText(table.getValueAt(row, 2).toString());
+    }
+});
+\end{lstlisting}
+
+\textbf{Sắp xếp và tìm kiếm dữ liệu:}
+
+\begin{lstlisting}[language=Java]
+TableRowSorter<DefaultTableModel> sorter =
+    new TableRowSorter<>(model);
+
+table.setRowSorter(sorter);
+
+// Search all columns, ignore case
+sorter.setRowFilter(RowFilter.regexFilter(
+    "(?i)" + Pattern.quote(txtSearch.getText())));
+\end{lstlisting}
+
+Khi bảng có sorting hoặc filtering, chỉ số dòng hiển
+thị có thể khác chỉ số dòng trong model.
+
+\begin{lstlisting}[language=Java]
+int row = table.getSelectedRow();
+
+if (row != -1) {
+    int modelRow = table.convertRowIndexToModel(row);
+    model.removeRow(modelRow);
+}
+\end{lstlisting}
+
+\textbf{Không cho phép sửa trực tiếp trên bảng:}
+
+\begin{lstlisting}[language=Java]
+DefaultTableModel model =
+    new DefaultTableModel(columns, 0) {
+        public boolean isCellEditable(int row, int col) {
+            return false;
+        }
+    };
+\end{lstlisting}
+
+\subsection{JTree -- Dữ liệu phân cấp}
+
+\begin{lstlisting}[language=Java]
+DefaultMutableTreeNode root =
+    new DefaultMutableTreeNode("Root");
+
+DefaultMutableTreeNode folder =
+    new DefaultMutableTreeNode("Documents");
+
+folder.add(new DefaultMutableTreeNode("a.txt"));
+folder.add(new DefaultMutableTreeNode("b.txt"));
+root.add(folder);
+
+JTree tree = new JTree(root);
+add(new JScrollPane(tree));
+
+tree.addTreeSelectionListener(e -> {
+    Object node = tree.getLastSelectedPathComponent();
+
+    if (node != null)
+        lbl.setText(node.toString());
+});
+\end{lstlisting}
+
+\subsection{JMenuBar -- Thanh menu}
+
+\begin{lstlisting}[language=Java]
+JMenuBar bar = new JMenuBar();
+JMenu fileMenu = new JMenu("File");
+
+JMenuItem open = new JMenuItem("Open");
+JMenuItem save = new JMenuItem("Save");
+JMenuItem exit = new JMenuItem("Exit");
+
+fileMenu.add(open);
+fileMenu.add(save);
+fileMenu.addSeparator();
+fileMenu.add(exit);
+
+bar.add(fileMenu);
+setJMenuBar(bar);
+
+open.addActionListener(e -> openFile());
+save.addActionListener(e -> saveFile());
+exit.addActionListener(e -> dispose());
+\end{lstlisting}
+
+\subsection{JTabbedPane -- Giao diện nhiều tab}
+
+\begin{lstlisting}[language=Java]
+JTabbedPane tabs = new JTabbedPane();
+
+JPanel studentPanel = new JPanel();
+JPanel classPanel = new JPanel();
+
+tabs.addTab("Students", studentPanel);
+tabs.addTab("Classes", classPanel);
+
+add(tabs);
+
+// Select second tab
+tabs.setSelectedIndex(1);
+\end{lstlisting}
+
+\subsection{CardLayout -- Chuyển đổi màn hình}
+
+\begin{lstlisting}[language=Java]
+CardLayout layout = new CardLayout();
+JPanel container = new JPanel(layout);
+
+JPanel login = new JPanel();
+JPanel home = new JPanel();
+
+JButton btnLogin = new JButton("Login");
+JButton btnLogout = new JButton("Logout");
+
+login.add(btnLogin);
+home.add(btnLogout);
+
+container.add(login, "LOGIN");
+container.add(home, "HOME");
+
+add(container);
+
+btnLogin.addActionListener(e ->
+    layout.show(container, "HOME"));
+
+btnLogout.addActionListener(e ->
+    layout.show(container, "LOGIN"));
+\end{lstlisting}
+
+\subsection{JDialog -- Cửa sổ phụ}
+
+\begin{lstlisting}[language=Java]
+JDialog dialog = new JDialog(this, "Add Student", true);
+
+dialog.setSize(300, 200);
+dialog.setLayout(new FlowLayout());
+
+JTextField txt = new JTextField(20);
+JButton btnSave = new JButton("Save");
+
+dialog.add(txt);
+dialog.add(btnSave);
+
+btnSave.addActionListener(e -> {
+    String name = txt.getText();
+    model.addElement(name);
+    dialog.dispose();
+});
+
+dialog.setLocationRelativeTo(this);
+dialog.setVisible(true);
+\end{lstlisting}
+
+Tham số true trong constructor xác định modal dialog:
+người dùng phải đóng dialog trước khi tiếp tục tương
+tác với cửa sổ bị chặn.
+
+\subsection{Bài mẫu 1: Swing cơ bản -- Tính tổng}
+
+\begin{lstlisting}[language=Java]
+public class Calculator extends JFrame {
+    JTextField txtA = new JTextField();
+    JTextField txtB = new JTextField();
+    JButton btn = new JButton("Calculate");
+    JLabel lbl = new JLabel("Result");
+
+    public Calculator() {
+        setTitle("Calculator");
+        setSize(300, 200);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new GridLayout(3, 2));
+
+        add(new JLabel("A"));
+        add(txtA);
+        add(new JLabel("B"));
+        add(txtB);
+        add(btn);
+        add(lbl);
+
+        btn.addActionListener(e -> calculate());
+
+        setVisible(true);
+    }
+
+    void calculate() {
+        try {
+            int a = Integer.parseInt(txtA.getText());
+            int b = Integer.parseInt(txtB.getText());
+
+            lbl.setText("Result: " + (a + b));
+        } catch (Exception e) {
+            lbl.setText("Invalid input");
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Calculator());
+    }
+}
+\end{lstlisting}
+
+Luồng xử lý: JButton phát sinh sự kiện, ActionListener
+gọi calculate(), phương thức lấy dữ liệu từ JTextField,
+tính toán và cập nhật JLabel.
+
+\subsection{Bài mẫu 2: Swing -- Thêm, sửa, xóa dữ liệu}
+
+\begin{lstlisting}[language=Java]
+public class StudentFrame extends JFrame {
+    JTextField txtID = new JTextField();
+    JTextField txtName = new JTextField();
+
+    JButton btnAdd = new JButton("Add");
+    JButton btnEdit = new JButton("Edit");
+    JButton btnDelete = new JButton("Delete");
+
+    DefaultTableModel model = new DefaultTableModel(
+        new String[]{"ID", "Name"}, 0) {
+        public boolean isCellEditable(int r, int c) {
+            return false;
+        }
+    };
+
+    JTable table = new JTable(model);
+
+    public StudentFrame() {
+        setSize(500, 400);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        setLayout(new BorderLayout());
+
+        JPanel form = new JPanel(new GridLayout(2, 2));
+        form.add(new JLabel("ID"));
+        form.add(txtID);
+        form.add(new JLabel("Name"));
+        form.add(txtName);
+
+        JPanel buttons = new JPanel();
+        buttons.add(btnAdd);
+        buttons.add(btnEdit);
+        buttons.add(btnDelete);
+
+        add(form, BorderLayout.NORTH);
+        add(new JScrollPane(table), BorderLayout.CENTER);
+        add(buttons, BorderLayout.SOUTH);
+
+        btnAdd.addActionListener(e -> addStudent());
+        btnEdit.addActionListener(e -> editStudent());
+        btnDelete.addActionListener(e -> deleteStudent());
+
+        table.getSelectionModel().addListSelectionListener(
+            e -> {
+                int row = table.getSelectedRow();
+                if (row != -1) {
+                    txtID.setText(
+                        model.getValueAt(row, 0).toString());
+                    txtName.setText(
+                        model.getValueAt(row, 1).toString());
+                }
+            });
+
+        setVisible(true);
+    }
+
+    boolean exists(String id, int exceptRow) {
+        for (int i = 0; i < model.getRowCount(); i++) {
+            if (i != exceptRow &&
+                model.getValueAt(i, 0).equals(id))
+                return true;
+        }
+        return false;
+    }
+
+    void addStudent() {
+        String id = txtID.getText().trim();
+        String name = txtName.getText().trim();
+
+        if (id.isEmpty() || name.isEmpty() ||
+                exists(id, -1)) {
+            JOptionPane.showMessageDialog(this,
+                "Invalid or duplicate data");
+            return;
+        }
+
+        model.addRow(new Object[]{id, name});
+    }
+
+    void editStudent() {
+        int row = table.getSelectedRow();
+        if (row == -1)
+            return;
+
+        String id = txtID.getText().trim();
+        String name = txtName.getText().trim();
+
+        if (id.isEmpty() || name.isEmpty() ||
+                exists(id, row)) {
+            JOptionPane.showMessageDialog(this,
+                "Invalid or duplicate data");
+            return;
+        }
+
+        model.setValueAt(id, row, 0);
+        model.setValueAt(name, row, 1);
+    }
+
+    void deleteStudent() {
+        int row = table.getSelectedRow();
+        if (row != -1)
+            model.removeRow(row);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new StudentFrame());
+    }
+}
+\end{lstlisting}
+
+Trong ví dụ này, DefaultTableModel đồng thời đóng vai trò
+lưu dữ liệu tạm thời. Dữ liệu mất khi đóng chương trình.
+Muốn lưu lâu dài cần bổ sung file hoặc database.
+
+\subsection{SwingWorker -- Cấu trúc tổng quát}
+
+\begin{lstlisting}[language=Java]
+SwingWorker<Integer, Void> worker =
+    new SwingWorker<Integer, Void>() {
+
+        protected Integer doInBackground()
+                throws Exception {
+            // Background thread
+            Thread.sleep(3000);
+            return 100;
+        }
+
+        protected void done() {
+            // EDT
+            try {
+                int result = get();
+                lbl.setText("" + result);
+            } catch (Exception e) {
+                lbl.setText("Error");
+            }
+        }
+    };
+
+worker.execute();
+\end{lstlisting}
+
+doInBackground() được phép khai báo throws Exception.
+done() không được khai báo thêm checked exception,
+do đó cần try-catch khi gọi get().
+
+\subsection{Bài mẫu 3: SwingWorker viết trong lớp GUI}
+
+Thay phương thức calculate() của bài mẫu 1:
+
+\begin{lstlisting}[language=Java]
+void calculate() {
+    int a, b;
+
+    try {
+        a = Integer.parseInt(txtA.getText());
+        b = Integer.parseInt(txtB.getText());
+    } catch (Exception e) {
+        lbl.setText("Invalid input");
+        return;
+    }
+
+    btn.setEnabled(false);
+    lbl.setText("Processing...");
+
+    SwingWorker<Integer, Void> worker =
+        new SwingWorker<Integer, Void>() {
+
+            protected Integer doInBackground()
+                    throws Exception {
+                Thread.sleep(3000);
+                return a + b;
+            }
+
+            protected void done() {
+                try {
+                    lbl.setText("Result: " + get());
+                } catch (Exception e) {
+                    lbl.setText("Error");
+                }
+
+                btn.setEnabled(true);
+            }
+        };
+
+    worker.execute();
+}
+\end{lstlisting}
+
+Dữ liệu được lấy từ giao diện trước khi khởi chạy worker.
+Worker chỉ xử lý dữ liệu đã nhận, không đọc trực tiếp
+JTextField trong background thread.
+
+\subsection{SwingWorker viết thành lớp riêng}
+
+Sử dụng constructor để truyền dữ liệu đầu vào và tham
+chiếu tới GUI.
+
+\begin{lstlisting}[language=Java]
+class CalculateWorker extends SwingWorker<Integer, Void> {
+    Calculator gui;
+    int a, b;
+
+    CalculateWorker(Calculator gui, int a, int b) {
+        this.gui = gui;
+        this.a = a;
+        this.b = b;
+    }
+
+    protected Integer doInBackground() throws Exception {
+        Thread.sleep(3000);
+        return a + b;
+    }
+
+    protected void done() {
+        try {
+            gui.lbl.setText("Result: " + get());
+        } catch (Exception e) {
+            gui.lbl.setText("Error");
+        }
+
+        gui.btn.setEnabled(true);
+    }
+}
+\end{lstlisting}
+
+Trong lớp Calculator:
+
+\begin{lstlisting}[language=Java]
+void calculate() {
+    try {
+        int a = Integer.parseInt(txtA.getText());
+        int b = Integer.parseInt(txtB.getText());
+
+        btn.setEnabled(false);
+
+        new CalculateWorker(this, a, b).execute();
+    } catch (Exception e) {
+        lbl.setText("Invalid input");
+    }
+}
+\end{lstlisting}
+
+this là tham chiếu tới đối tượng Calculator hiện tại.
+Worker sử dụng gui để cập nhật các component trong done().
+
+\subsection{SwingWorker -- Cập nhật JProgressBar}
+
+Khai báo và thêm vào giao diện:
+
+\begin{lstlisting}[language=Java]
+JProgressBar progress = new JProgressBar(0, 100);
+progress.setStringPainted(true);
+add(progress);
+\end{lstlisting}
+
+Xử lý tác vụ:
+
+\begin{lstlisting}[language=Java]
+void startTask() {
+    progress.setValue(0);
+    btn.setEnabled(false);
+
+    SwingWorker<Void, Void> worker =
+        new SwingWorker<Void, Void>() {
+
+            protected Void doInBackground()
+                    throws Exception {
+                for (int i = 1; i <= 100; i++) {
+                    Thread.sleep(50);
+                    setProgress(i);
+                }
+                return null;
+            }
+
+            protected void done() {
+                try {
+                    get();
+                    progress.setValue(100);
+                    lbl.setText("Completed");
+                } catch (Exception e) {
+                    lbl.setText("Error");
+                }
+
+                btn.setEnabled(true);
+            }
+        };
+
+    worker.addPropertyChangeListener(e -> {
+        if (e.getPropertyName().equals("progress"))
+            progress.setValue((Integer) e.getNewValue());
+    });
+
+    worker.execute();
+}
+\end{lstlisting}
+
+Cơ chế liên kết:
+
+\begin{verbatim}
+Worker.setProgress(i)
+    -> PropertyChangeEvent
+    -> PropertyChangeListener (EDT)
+    -> JProgressBar.setValue(i)
+\end{verbatim}
+
+Nếu không biết trước tổng khối lượng công việc, có thể
+sử dụng thanh tiến trình không xác định:
+
+\begin{lstlisting}[language=Java]
+progress.setIndeterminate(true);
+
+// When completed
+progress.setIndeterminate(false);
+progress.setValue(100);
+\end{lstlisting}
+
+\subsection{SwingWorker -- publish() và process()}
+
+Ví dụ đọc từng dòng từ file và hiển thị ngay lên JTextArea,
+không cần đợi đọc toàn bộ file.
+
+\begin{lstlisting}[language=Java]
+void readFile(File file) {
+    SwingWorker<Void, String> worker =
+        new SwingWorker<Void, String>() {
+
+            protected Void doInBackground()
+                    throws Exception {
+
+                try (BufferedReader in = new BufferedReader(
+                        new FileReader(file))) {
+
+                    String line;
+
+                    while ((line = in.readLine()) != null)
+                        publish(line);
+                }
+
+                return null;
+            }
+
+            protected void process(List<String> chunks) {
+                for (String line : chunks)
+                    area.append(line + "\n");
+            }
+
+            protected void done() {
+                try {
+                    get();
+                    lbl.setText("Completed");
+                } catch (Exception e) {
+                    lbl.setText("Error");
+                }
+            }
+        };
+
+    worker.execute();
+}
+\end{lstlisting}
+
+publish() có thể được gọi nhiều lần trong background
+thread. SwingWorker có thể gom nhiều giá trị lại trước
+khi gọi process() trên EDT.
+
+\subsection{SwingWorker -- Trả về danh sách đối tượng}
+
+Ví dụ tìm kiếm hoặc đọc danh sách sinh viên trên
+background thread, sau đó cập nhật JTable.
+
+\begin{lstlisting}[language=Java]
+SwingWorker<ArrayList<Student>, Void> worker =
+    new SwingWorker<ArrayList<Student>, Void>() {
+
+        protected ArrayList<Student> doInBackground()
+                throws Exception {
+            // Read from file, database or server
+            return loadStudents();
+        }
+
+        protected void done() {
+            try {
+                ArrayList<Student> list = get();
+
+                model.setRowCount(0);
+
+                for (Student s : list)
+                    model.addRow(new Object[]{
+                        s.id, s.name
+                    });
+            } catch (Exception e) {
+                JOptionPane.showMessageDialog(
+                    null, "Error");
+            }
+        }
+    };
+
+worker.execute();
+\end{lstlisting}
+
+\subsection{SwingWorker -- Hủy tác vụ}
+
+Khai báo worker thành thuộc tính của lớp GUI để nút
+Cancel có thể truy cập.
+
+\begin{lstlisting}[language=Java]
+SwingWorker<Void, Void> worker;
+
+void startTask() {
+    worker = new SwingWorker<Void, Void>() {
+        protected Void doInBackground() throws Exception {
+            for (int i = 0; i < 100; i++) {
+                if (isCancelled())
+                    break;
+
+                Thread.sleep(100);
+                setProgress(i + 1);
+            }
+            return null;
+        }
+
+        protected void done() {
+            if (isCancelled())
+                lbl.setText("Cancelled");
+            else {
+                try {
+                    get();
+                    lbl.setText("Completed");
+                } catch (Exception e) {
+                    lbl.setText("Error");
+                }
+            }
+        }
+    };
+
+    worker.execute();
+}
+
+void cancelTask() {
+    if (worker != null)
+        worker.cancel(true);
+}
+\end{lstlisting}
+
+cancel(true) yêu cầu hủy và interrupt thread nếu đang
+chạy. Không đảm bảo mọi tác vụ sẽ dừng ngay lập tức.
+Worker cần hỗ trợ kiểm tra trạng thái hủy hoặc interrupt.
+
+\subsection{Sử dụng Thread thay cho SwingWorker}
+
+Có thể dùng Thread thông thường, nhưng phải chuyển
+thao tác cập nhật giao diện về EDT.
+
+\begin{lstlisting}[language=Java]
+void startTask() {
+    btn.setEnabled(false);
+
+    new Thread(() -> {
+        try {
+            Thread.sleep(3000);
+            int result = 100;
+
+            SwingUtilities.invokeLater(() -> {
+                lbl.setText("" + result);
+                btn.setEnabled(true);
+            });
+        } catch (Exception e) {
+            SwingUtilities.invokeLater(() -> {
+                lbl.setText("Error");
+                btn.setEnabled(true);
+            });
+        }
+    }).start();
+}
+\end{lstlisting}
+
+SwingWorker thuận tiện hơn khi cần trả kết quả,
+cập nhật tiến trình và xử lý hoàn thành.
+
+\subsection{Swing Timer -- Tác vụ định kỳ trên EDT}
+
+\begin{lstlisting}[language=Java]
+Timer timer = new Timer(1000, e -> {
+    lbl.setText(new Date().toString());
+});
+
+timer.start();
+timer.stop();
+\end{lstlisting}
+
+javax.swing.Timer phát sinh sự kiện trên EDT.
+Phù hợp với đồng hồ, countdown và cập nhật giao diện
+định kỳ. Không dùng để thực hiện tác vụ nặng trên EDT.
