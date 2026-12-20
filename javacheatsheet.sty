@@ -1,0 +1,50 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{javacheatsheet}[2026/12/20 Shared Java cheatsheet layout]
+
+\RequirePackage[margin=1.15cm, top=1.35cm, bottom=1.35cm, columnsep=0.55cm]{geometry}
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{listings}
+\RequirePackage{enumitem}
+\RequirePackage{titlesec}
+\RequirePackage{hyperref}
+
+\definecolor{javablue}{HTML}{174A7E}
+\definecolor{javagreen}{HTML}{287A55}
+\definecolor{codebg}{HTML}{F3F5F7}
+\definecolor{codecomment}{HTML}{62727B}
+
+\hypersetup{colorlinks=true, linkcolor=javablue, urlcolor=javablue}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{2pt plus 1pt}
+\setlist{nosep,leftmargin=*}
+\setcounter{secnumdepth}{3}
+\titleformat{\section}{\large\bfseries\color{javablue}}{\thesection}{0.6em}{}
+\titlespacing*{\section}{0pt}{7pt}{3pt}
+\titleformat{\subsection}{\normalsize\bfseries\color{javagreen}}{\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{5pt}{2pt}
+
+\lstdefinestyle{java}{
+  language=Java,
+  basicstyle=\ttfamily\scriptsize,
+  keywordstyle=\bfseries\color{javablue},
+  commentstyle=\itshape\color{codecomment},
+  stringstyle=\color{javagreen},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codebg},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=2,
+  columns=fullflexible,
+  aboveskip=3pt,
+  belowskip=3pt
+}
+\lstset{style=java}
+
+\newcommand{\term}[1]{\textbf{\color{javablue}#1}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\gotcha}[1]{\textbf{Exam tip:} #1}

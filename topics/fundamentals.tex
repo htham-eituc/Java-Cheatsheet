@@ -1,0 +1,29 @@
+\section{Java fundamentals}
+
+\subsection{Program entry point}\
+\begin{lstlisting}
+public class Main {
+  public static void main(String[] args) {
+    System.out.println("Hello, Java");
+  }
+}
+\end{lstlisting}
+
+\subsection{Primitive types}
+\begin{itemize}
+  \item Integers: \code{byte}, \code{short}, \code{int}, \code{long}
+  \item Floating point: \code{float}, \code{double}
+  \item Other: \code{char} (UTF-16 code unit), \code{boolean}
+  \item Reference types include classes, interfaces, arrays, and \code{String}.
+\end{itemize}
+
+\subsection{Control flow}
+\begin{lstlisting}
+if (condition) { /* ... */ } else { /* ... */ }
+for (int i = 0; i < n; i++) { /* ... */ }
+for (String item : items) { /* ... */ }
+while (condition) { /* ... */ }
+switch (value) { case 1 -> doThing(); default -> handleOther(); }
+\end{lstlisting}
+
+\gotcha{Integer division truncates toward zero; use a floating-point operand when a fractional result is needed.}
