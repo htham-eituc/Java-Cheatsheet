@@ -757,10 +757,6 @@ class Editor extends JFrame {
 Các thao tác file lớn hoặc kết nối server nên được thực hiện bằng SwingWorker hoặc background thread.
 
 
-% ==================================================
-% EXAM TRENDS AND TARGETED CASES
-% ==================================================
-
 \subsection{Dạng đề thi: Download file từ URL}
 
 \textbf{Áp dụng:} Đề 2020--2021 và 2022--2023.
@@ -924,155 +920,6 @@ class Main {
 Nếu đề quy định số lượng phần tử nằm ở đầu file, thay cách xác định n bằng readInt() và ghi lại số lượng trước khi ghi các phần tử.
 
 
-\subsection{Dạng đề thi: Client gửi sinh viên, Server kiểm tra trùng ID và lưu file}
-
-\textbf{Áp dụng:} Dạng bài 2024--2025, kết hợp Client--Server, dữ liệu có cấu trúc, lưu file và đồng bộ hóa.
-
-Mẫu sau sử dụng file nhị phân có số lượng bản ghi ở đầu file; có thể thay đổi theo định dạng đề yêu cầu.
-
-\textbf{Server.java}
-
-\begin{lstlisting}[language=Java]
-class Student {
-    int id;
-    String name;
-    double score;
-
-    Student(int id, String name, double score) {
-        this.id = id;
-        this.name = name;
-        this.score = score;
-    }
-}
-
-class Server {
-    static ArrayList<Student> list = new ArrayList<>();
-
-    static void load() throws Exception {
-        File file = new File("dssv.dat");
-        if (!file.exists()) return;
-
-        DataInputStream in = new DataInputStream(
-            new FileInputStream(file)
-        );
-
-        int n = in.readInt();
-
-        for (int i = 0; i < n; i++) {
-            list.add(new Student(
-                in.readInt(),
-                in.readUTF(),
-                in.readDouble()
-            ));
-        }
-
-        in.close();
-    }
-
-    static synchronized boolean add(Student s)
-            throws Exception {
-
-        // Check duplicate ID
-        for (Student x : list)
-            if (x.id == s.id) return false;
-
-        list.add(s);
-
-        // Save entire list
-        DataOutputStream out = new DataOutputStream(
-            new FileOutputStream("dssv.dat")
-        );
-
-        out.writeInt(list.size());
-
-        for (Student x : list) {
-            out.writeInt(x.id);
-            out.writeUTF(x.name);
-            out.writeDouble(x.score);
-        }
-
-        out.close();
-        return true;
-    }
-
-    static void handle(Socket s) {
-        try {
-            DataInputStream in =
-                new DataInputStream(s.getInputStream());
-
-            DataOutputStream out =
-                new DataOutputStream(s.getOutputStream());
-
-            Student student = new Student(
-                in.readInt(),
-                in.readUTF(),
-                in.readDouble()
-            );
-
-            boolean success = add(student);
-
-            out.writeBoolean(success);
-            out.flush();
-
-            s.close();
-
-        } catch (Exception e) {
-            System.out.println(e.getMessage());
-        }
-    }
-
-    public static void main(String[] args) throws Exception {
-        load();
-
-        ServerSocket server = new ServerSocket(8888);
-
-        while (true) {
-            Socket s = server.accept();
-
-            new Thread(() -> handle(s)).start();
-        }
-    }
-}
-\end{lstlisting}
-
-\textbf{Client.java}
-
-\begin{lstlisting}[language=Java]
-class Client {
-    public static void main(String[] args) throws Exception {
-        Scanner sc = new Scanner(System.in);
-
-        int id = Integer.parseInt(sc.nextLine());
-        String name = sc.nextLine();
-        double score = Double.parseDouble(sc.nextLine());
-
-        Socket s = new Socket("localhost", 8888);
-
-        DataInputStream in =
-            new DataInputStream(s.getInputStream());
-
-        DataOutputStream out =
-            new DataOutputStream(s.getOutputStream());
-
-        out.writeInt(id);
-        out.writeUTF(name);
-        out.writeDouble(score);
-        out.flush();
-
-        boolean success = in.readBoolean();
-
-        System.out.println(
-            success ? "Accepted" : "Duplicate ID"
-        );
-
-        s.close();
-    }
-}
-\end{lstlisting}
-
-Synchronized đảm bảo các client không đồng thời thực hiện thao tác kiểm tra ID và cập nhật danh sách.
-
-
 \subsection{Dạng đề thi: File I/O kết hợp SwingWorker và ProgressBar}
 
 \textbf{Áp dụng:} Các dạng bài download, sao chép file hoặc xử lý file lớn có giao diện và hiển thị tiến độ.
@@ -1176,3 +1023,5 @@ Mối liên hệ giữa các thành phần:
     \item PropertyChangeListener: Cập nhật ProgressBar.
     \item done(): Xử lý kết quả và cập nhật giao diện khi worker hoàn thành.
 \end{itemize}
+
+Xem lời giải đầy đủ các đề thi tại Mục~\ref{sec:test-solutions}.

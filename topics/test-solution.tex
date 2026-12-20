@@ -1,0 +1,1049 @@
+\section{Lời giải đề thi Java 2020--2025}\label{sec:test-solutions}
+
+Mỗi bài là một chương trình độc lập; đặt các lớp của từng bài trong thư mục riêng. Bỏ qua import theo yêu cầu ôn thi. Các chương trình sử dụng Java 8 trở lên; chạy Server trước Client đối với các bài client--server, thay localhost bằng IP của máy Server nếu chạy trên nhiều máy.
+
+\subsection{2020--2021 -- Câu 1: Download tài nguyên, lưu file và trích xuất liên kết (3 điểm)}
+
+\textbf{Yêu cầu:} Nhập URL, tải nội dung tài nguyên, chọn nơi lưu file đã tải, hiển thị các web link được tìm thấy trên giao diện.
+
+\textbf{Giải pháp:} SwingWorker tải dữ liệu dưới dạng byte để có thể lưu cả tài nguyên nhị phân. Với nội dung văn bản/HTML, dùng regex lấy href và URL dạng văn bản; chuyển liên kết tương đối sang tuyệt đối. Dùng JFileChooser khi lưu.
+
+\begin{lstlisting}[language=Java]
+class Result {
+    byte[] data;
+    String links;
+    Result(byte[] data, String links) {
+        this.data = data;
+        this.links = links;
+    }
+}
+
+class Downloader extends JFrame {
+    JTextField address = new JTextField(30);
+    JButton download = new JButton("Download");
+    JButton save = new JButton("Save");
+    JTextArea area = new JTextArea();
+    byte[] data;
+
+    Downloader() {
+        setTitle("Downloader");
+        setSize(600, 400);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JPanel top = new JPanel();
+        top.add(new JLabel("URL"));
+        top.add(address);
+        top.add(download);
+        top.add(save);
+        save.setEnabled(false);
+        area.setEditable(false);
+
+        add(top, BorderLayout.NORTH);
+        add(new JScrollPane(area), BorderLayout.CENTER);
+
+        download.addActionListener(e -> load());
+        save.addActionListener(e -> saveFile());
+        setVisible(true);
+    }
+
+    static void addLink(URL base, String href,
+                        Set<String> links) {
+        try {
+            URL url = new URL(base, href);
+            if (url.getProtocol().equals("http") ||
+                url.getProtocol().equals("https"))
+                links.add(url.toString());
+        } catch (Exception e) {
+            // Ignore malformed URL
+        }
+    }
+
+    static String extract(URL base, String html) {
+        Set<String> links = new LinkedHashSet<>();
+        Pattern p = Pattern.compile(
+            "(?i)\\bhref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))");
+        Matcher m = p.matcher(html);
+
+        while (m.find()) {
+            String href = m.group(1);
+            if (href == null) href = m.group(2);
+            if (href == null) href = m.group(3);
+            addLink(base, href.replace("&amp;", "&"), links);
+        }
+
+        // Also find plain HTTP(S) URLs
+        m = Pattern.compile("https?://[^\\s<>\"']+",
+                            Pattern.CASE_INSENSITIVE)
+                   .matcher(html);
+        while (m.find())
+            addLink(base, m.group(), links);
+
+        return String.join("\n", links);
+    }
+
+    void load() {
+        String text = address.getText().trim();
+        download.setEnabled(false);
+        save.setEnabled(false);
+        data = null;
+        area.setText("Downloading...");
+
+        SwingWorker<Result, Void> w =
+            new SwingWorker<Result, Void>() {
+            protected Result doInBackground() throws Exception {
+                URLConnection c = new URL(text).openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+
+                ByteArrayOutputStream out =
+                    new ByteArrayOutputStream();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] b = new byte[4096];
+                    int n;
+                    while ((n = in.read(b)) != -1)
+                        out.write(b, 0, n);
+                }
+                byte[] bytes = out.toByteArray();
+
+                String type = c.getContentType();
+                String links = "";
+                if (type == null ||
+                    type.toLowerCase().contains("text") ||
+                    type.toLowerCase().contains("html")) {
+                    String html = new String(bytes,
+                                             StandardCharsets.UTF_8);
+                    links = extract(c.getURL(), html);
+                }
+                return new Result(bytes, links);
+            }
+
+            protected void done() {
+                try {
+                    Result r = get();
+                    data = r.data;
+                    area.setText(r.links);
+                    save.setEnabled(true);
+                } catch (Exception e) {
+                    area.setText("Download failed");
+                }
+                download.setEnabled(true);
+            }
+        };
+        w.execute();
+    }
+
+    void saveFile() {
+        JFileChooser fc = new JFileChooser();
+        if (fc.showSaveDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        File f = fc.getSelectedFile();
+        byte[] bytes = data;
+        save.setEnabled(false);
+        download.setEnabled(false);
+
+        new SwingWorker<Void, Void>() {
+            protected Void doInBackground() throws Exception {
+                Files.write(f.toPath(), bytes,
+                            StandardOpenOption.CREATE_NEW,
+                            StandardOpenOption.WRITE);
+                return null;
+            }
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(
+                        Downloader.this, "Saved");
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(
+                        Downloader.this, "Save failed");
+                }
+                save.setEnabled(true);
+                download.setEnabled(true);
+            }
+        }.execute();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Downloader());
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý:} Giả định các trang văn bản dùng UTF-8 và tài nguyên đủ nhỏ để lưu trong RAM. Regex xử lý các href thông thường và URL văn bản, không phải HTML parser đầy đủ. Không ghi đè file đã có. Nếu đề yêu cầu xử lý HTML phức tạp hơn, có thể dùng HTML parser.
+
+\subsection{2020--2021 -- Câu 2: Nhiều running group với Run/Pause/Reset (3 điểm)}
+
+\textbf{Yêu cầu:} Add running group tạo thêm một panel. Mỗi panel có giá trị ban đầu 0, Run tăng 1 sau mỗi giây, Pause tạm dừng, Reset đưa về 0 và dừng chạy. Các panel hoạt động độc lập.
+
+\textbf{Giải pháp:} Dùng javax.swing.Timer; tác vụ mỗi giây rất nhẹ, chạy trên EDT nên không cần Thread riêng hay synchronized. Mỗi panel có Timer và biến count riêng.
+
+\begin{lstlisting}[language=Java]
+class RunningGroup extends JPanel {
+    int count = 0;
+    JLabel value = new JLabel("0");
+    JButton run = new JButton("Run");
+    JButton pause = new JButton("Pause");
+    JButton reset = new JButton("Reset");
+
+    javax.swing.Timer timer =
+        new javax.swing.Timer(1000, e -> {
+            count++;
+            value.setText("" + count);
+        });
+
+    RunningGroup() {
+        setLayout(new GridLayout(2, 1));
+
+        JPanel display = new JPanel();
+        display.add(new JLabel("Value"));
+        display.add(value);
+        add(display);
+
+        JPanel buttons = new JPanel();
+        buttons.add(run);
+        buttons.add(pause);
+        buttons.add(reset);
+        add(buttons);
+
+        run.addActionListener(e -> {
+            if (!timer.isRunning()) timer.start();
+        });
+        pause.addActionListener(e -> timer.stop());
+        reset.addActionListener(e -> {
+            timer.stop();
+            count = 0;
+            value.setText("0");
+        });
+    }
+}
+
+class RunningFrame extends JFrame {
+    JPanel groups = new JPanel();
+
+    RunningFrame() {
+        setTitle("The running group");
+        setSize(500, 400);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        groups.setLayout(new BoxLayout(groups, BoxLayout.Y_AXIS));
+
+        JButton addGroup = new JButton("Add running group");
+        add(addGroup, BorderLayout.NORTH);
+        add(new JScrollPane(groups), BorderLayout.CENTER);
+
+        addGroup.addActionListener(e -> {
+            groups.add(new RunningGroup());
+            groups.revalidate();
+            groups.repaint();
+        });
+        setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new RunningFrame());
+    }
+}
+\end{lstlisting}
+
+Nếu đề yêu cầu Thread riêng thay cho Timer, dùng mẫu Run/Pause/Reset trong phần Multithreaded Programming, với sleep(1000).
+
+\subsection{2021--2022: Giám sát thư mục trên nhiều máy Client}
+
+\textbf{Yêu cầu:} Server có giao diện quản lý danh sách Client, chọn một Client và đường dẫn thư mục ở máy đó. Client phát hiện thêm/xóa/sửa tập tin và thư mục con; Server nhận thông báo. Nhiều Client được giám sát đồng thời, mỗi Client chỉ giám sát một thư mục.
+
+\textbf{Giao thức:}
+\begin{itemize}
+    \item Khi kết nối, Client gửi tên máy bằng writeUTF().
+    \item Server gửi đường dẫn thư mục bằng writeUTF() tới Client được chọn. Client dừng tác vụ cũ (nếu có), khởi động tác vụ mới.
+    \item Client gửi từng thông báo ADD/DELETE/MODIFY bằng writeUTF(); Server đọc readUTF() liên tục trên handler riêng.
+    \item Chỉ giám sát máy và thư mục được người dùng cho phép, trong môi trường bài thi/mạng thử nghiệm.
+\end{itemize}
+
+\textbf{Server.java}
+\begin{lstlisting}[language=Java]
+class Peer {
+    Socket socket;
+    String name;
+    DataInputStream in;
+    DataOutputStream out;
+
+    Peer(Socket s) throws Exception {
+        socket = s;
+        in = new DataInputStream(s.getInputStream());
+        out = new DataOutputStream(s.getOutputStream());
+        name = in.readUTF();
+    }
+
+    synchronized void monitor(String path) throws Exception {
+        out.writeUTF(path);
+        out.flush();
+    }
+
+    public String toString() {
+        return name + " - " + socket.getRemoteSocketAddress();
+    }
+}
+
+class Server extends JFrame {
+    DefaultListModel<Peer> model = new DefaultListModel<>();
+    JList<Peer> clients = new JList<>(model);
+    JTextField path = new JTextField(24);
+    JButton start = new JButton("Monitor");
+    JTextArea log = new JTextArea();
+
+    Server() {
+        setTitle("Directory Monitor");
+        setSize(700, 400);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JPanel top = new JPanel();
+        top.add(new JLabel("Remote folder"));
+        top.add(path);
+        top.add(start);
+
+        add(top, BorderLayout.NORTH);
+        add(new JScrollPane(clients), BorderLayout.WEST);
+        add(new JScrollPane(log), BorderLayout.CENTER);
+        log.setEditable(false);
+
+        start.addActionListener(e -> request());
+        setVisible(true);
+        new Thread(() -> listen()).start();
+    }
+
+    void request() {
+        Peer p = clients.getSelectedValue();
+        String folder = path.getText().trim();
+
+        if (p == null || folder.isEmpty()) return;
+
+        start.setEnabled(false);
+        new SwingWorker<Void, Void>() {
+            protected Void doInBackground() throws Exception {
+                p.monitor(folder);
+                return null;
+            }
+            protected void done() {
+                try { get(); }
+                catch (Exception e) {
+                    log.append("Send failed\n");
+                }
+                start.setEnabled(true);
+            }
+        }.execute();
+    }
+
+    void listen() {
+        try (ServerSocket server = new ServerSocket(8888)) {
+            while (true) {
+                Socket s = server.accept();
+                new Thread(() -> handle(s)).start();
+            }
+        } catch (Exception e) {
+            SwingUtilities.invokeLater(() ->
+                log.append("Server error\n"));
+        }
+    }
+
+    void handle(Socket s) {
+        try (Socket socket = s) {
+            Peer p = new Peer(socket);
+            SwingUtilities.invokeLater(() ->
+                model.addElement(p));
+
+            try {
+                while (true) {
+                    String msg = p.in.readUTF();
+                    SwingUtilities.invokeLater(() ->
+                        log.append(p.name + ": " + msg + "\n"));
+                }
+            } finally {
+                SwingUtilities.invokeLater(() ->
+                    model.removeElement(p));
+            }
+        } catch (Exception e) {
+            // Connection closed
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Server());
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java}
+\begin{lstlisting}[language=Java]
+class Client {
+    // Hash content to also detect same-size modifications.
+    static String hash(File f) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[4096];
+            int n;
+            while ((n = in.read(b)) != -1) {
+                if (Thread.currentThread().isInterrupted())
+                    throw new InterruptedException();
+                md.update(b, 0, n);
+            }
+        }
+        return Base64.getEncoder().encodeToString(md.digest());
+    }
+
+    static void scan(File f, Map<String, String> m)
+            throws Exception {
+        if (Thread.currentThread().isInterrupted())
+            throw new InterruptedException();
+        if (!f.exists() ||
+            Files.isSymbolicLink(f.toPath())) return;
+
+        String key = f.getAbsolutePath();
+        if (f.isDirectory()) {
+            m.put(key, "DIR");
+            File[] children = f.listFiles();
+            if (children == null)
+                throw new IOException("Cannot list " + key);
+            for (File child : children)
+                scan(child, m);
+        } else if (f.isFile()) {
+            m.put(key, "FILE:" + f.lastModified() + ":" +
+                       f.length() + ":" + hash(f));
+        }
+    }
+
+    static Map<String, String> snapshot(File root)
+            throws Exception {
+        Map<String, String> m = new HashMap<>();
+        scan(root, m);
+        return m;
+    }
+
+    static void send(DataOutputStream out, String text)
+            throws Exception {
+        out.writeUTF(text);
+        out.flush();
+    }
+
+    static void compare(Map<String, String> oldMap,
+                        Map<String, String> newMap,
+                        DataOutputStream out) throws Exception {
+        for (String key : newMap.keySet()) {
+            if (!oldMap.containsKey(key))
+                send(out, "ADD: " + key);
+            else if (!newMap.get(key).equals(oldMap.get(key)))
+                send(out, "MODIFY: " + key);
+        }
+        for (String key : oldMap.keySet())
+            if (!newMap.containsKey(key))
+                send(out, "DELETE: " + key);
+    }
+
+    static void monitor(File root, DataOutputStream out) {
+        try {
+            if (!root.isDirectory()) {
+                send(out, "Invalid folder: " + root);
+                return;
+            }
+
+            Map<String, String> oldMap = snapshot(root);
+            send(out, "Monitoring: " + root);
+
+            while (!Thread.currentThread().isInterrupted()) {
+                Thread.sleep(1000);
+                Map<String, String> newMap = snapshot(root);
+                compare(oldMap, newMap, out);
+                oldMap = newMap;
+            }
+        } catch (InterruptedException e) {
+            // Stop old monitoring task
+        } catch (Exception e) {
+            try { send(out, "Monitor error: " + root); }
+            catch (Exception ignored) {}
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        try (Socket s = new Socket("localhost", 8888)) {
+            DataInputStream in =
+                new DataInputStream(s.getInputStream());
+            DataOutputStream out =
+                new DataOutputStream(s.getOutputStream());
+
+            send(out, InetAddress.getLocalHost().getHostName());
+            Thread worker = null;
+
+            try {
+                while (true) {
+                    String folder = in.readUTF();
+                    if (worker != null) {
+                        worker.interrupt();
+                        worker.join();
+                    }
+                    File root = new File(folder).getAbsoluteFile();
+                    worker = new Thread(() -> monitor(root, out));
+                    worker.start();
+                }
+            } finally {
+                if (worker != null) worker.interrupt();
+                // Socket closes when leaving try-with-resources
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý:} Polling mỗi giây phát hiện khác biệt giữa hai snapshot, không đảm bảo phát hiện thay đổi xảy ra rồi biến mất giữa hai lần quét. Hash tăng độ chính xác so với chỉ dùng length()/lastModified(), nhưng tốn thời gian đọc file. Không theo dõi symbolic link. Khi mất quyền đọc hoặc file đổi trong lúc quét, có thể cần thử lại snapshot. Đây là giao thức đơn giản trên mạng thử nghiệm đáng tin cậy, chưa có xác thực hoặc mã hóa.
+
+\subsection{2022--2023: Nhiều tab download với ProgressBar, Start/Stop}
+
+\textbf{Yêu cầu:} Mỗi tab có link, nơi lưu, ProgressBar, Start và Stop. Có thể thêm tab mới, tải đồng thời, dừng một tab mà không ảnh hưởng tab khác, rồi Start lại từ đầu.
+
+\textbf{Giải pháp:} Mỗi DownloadPanel sở hữu một SwingWorker và một cờ stopped riêng. Ghi vào file tạm, chỉ đổi tên thành file đích nếu hoàn thành. Stop yêu cầu worker tự dừng, xóa file tạm. Chọn hoặc nhập đường dẫn thư mục đích.
+
+\begin{lstlisting}[language=Java]
+class DownloadPanel extends JPanel {
+    JTextField link = new JTextField(25);
+    JTextField folder = new JTextField(25);
+    JButton start = new JButton("Start");
+    JButton stop = new JButton("Stop");
+    JProgressBar bar = new JProgressBar(0, 100);
+    JLabel status = new JLabel("Ready");
+    volatile boolean stopped;
+
+    DownloadPanel() {
+        setLayout(new GridLayout(0, 2));
+        add(new JLabel("Link")); add(link);
+        add(new JLabel("Save to folder")); add(folder);
+        add(new JLabel("Progress")); add(bar);
+        add(start); add(stop);
+        add(status);
+        bar.setStringPainted(true);
+        stop.setEnabled(false);
+        start.addActionListener(e -> download());
+        stop.addActionListener(e -> {
+            stopped = true;
+            stop.setEnabled(false);
+            status.setText("Stopping...");
+        });
+    }
+
+    void download() {
+        String address = link.getText().trim();
+        String dir = folder.getText().trim();
+        stopped = false;
+        start.setEnabled(false);
+        stop.setEnabled(true);
+        bar.setValue(0);
+        status.setText("Downloading...");
+
+        SwingWorker<Boolean, Void> w =
+            new SwingWorker<Boolean, Void>() {
+            protected Boolean doInBackground() throws Exception {
+                URL url = new URL(address);
+                File parent = new File(dir);
+
+                if (!parent.isDirectory())
+                    throw new IOException("Invalid folder");
+
+                String name = new File(url.getPath()).getName();
+                if (name.isEmpty()) name = "download.dat";
+
+                Path dst = new File(parent, name).toPath();
+                if (Files.exists(dst))
+                    throw new IOException("File already exists");
+
+                Path temp = Files.createTempFile(parent.toPath(),
+                                                "download", ".part");
+                try {
+                    URLConnection c = url.openConnection();
+                    c.setConnectTimeout(5000);
+                    c.setReadTimeout(5000);
+                    long total = c.getContentLengthLong();
+
+                    SwingUtilities.invokeLater(() ->
+                        bar.setIndeterminate(total < 0));
+
+                    long copied = 0;
+                    try (InputStream in = c.getInputStream();
+                         OutputStream out =
+                             Files.newOutputStream(temp)) {
+                        byte[] b = new byte[4096];
+                        int n;
+                        while (!stopped &&
+                               (n = in.read(b)) != -1) {
+                            if (stopped) break;
+                            out.write(b, 0, n);
+                            copied += n;
+                            if (total > 0)
+                                setProgress((int) Math.min(
+                                    99, copied * 100.0 / total));
+                        }
+                    }
+
+                    if (stopped) return false;
+                    if (total >= 0 && copied != total)
+                        throw new IOException("Incomplete download");
+
+                    Files.move(temp, dst);
+                    return true;
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
+            }
+
+            protected void done() {
+                bar.setIndeterminate(false);
+                try {
+                    if (get()) {
+                        bar.setValue(100);
+                        status.setText("Completed");
+                    } else {
+                        status.setText("Stopped");
+                    }
+                } catch (Exception e) {
+                    status.setText(stopped ? "Stopped" : "Error");
+                }
+
+                start.setEnabled(true);
+                stop.setEnabled(false);
+            }
+        };
+
+        w.addPropertyChangeListener(e -> {
+            if ("progress".equals(e.getPropertyName()))
+                bar.setValue((Integer) e.getNewValue());
+        });
+        w.execute();
+    }
+}
+
+class DownloadFrame extends JFrame {
+    JTabbedPane tabs = new JTabbedPane();
+
+    void addTab() {
+        tabs.addTab("Tab " + (tabs.getTabCount() + 1),
+                    new DownloadPanel());
+        tabs.setSelectedIndex(tabs.getTabCount() - 1);
+    }
+
+    DownloadFrame() {
+        setTitle("Downloader");
+        setSize(550, 300);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JButton add = new JButton("+");
+        add(add, BorderLayout.NORTH);
+        add(tabs, BorderLayout.CENTER);
+        add.addActionListener(e -> addTab());
+        addTab();
+        setVisible(true);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new DownloadFrame());
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý:} Nút + thay thế tab dấu + trong hình, đề cho phép giao diện tương đương. Stop có thể phải chờ thao tác I/O blocking (đã đặt timeout đọc/kết nối). Nếu không có Content-Length, dùng progress vô định rồi 100 khi xong. Các tab nên lưu vào file đích khác nhau; không ghi đè file đã tồn tại. Start chỉ bật lại sau khi worker thực sự kết thúc.
+
+\subsection{2023--2024 -- Câu 1: Gộp và sắp xếp hai file nhị phân (3 điểm)}
+
+\textbf{Yêu cầu:} a.bin chứa N ở đầu, theo sau là N số nguyên; b.bin chứa M ở đầu, theo sau là M số nguyên. Đọc tất cả số nguyên, sắp tăng dần và ghi kq.bin theo cấu trúc: N+M, sau đó N+M giá trị đã sắp xếp.
+
+\begin{lstlisting}[language=Java]
+class MergeSortFiles {
+    static void read(String path, List<Integer> list)
+            throws Exception {
+        try (DataInputStream in = new DataInputStream(
+                new FileInputStream(path))) {
+            int n = in.readInt();
+            for (int i = 0; i < n; i++)
+                list.add(in.readInt());
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        List<Integer> list = new ArrayList<>();
+
+        read("a.bin", list);
+        read("b.bin", list);
+        Collections.sort(list);
+
+        try (DataOutputStream out = new DataOutputStream(
+                new FileOutputStream("kq.bin"))) {
+            out.writeInt(list.size());
+            for (int x : list)
+                out.writeInt(x);
+        }
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý:} Dùng readInt()/writeInt() cho số nguyên 4 byte theo thứ tự byte của Java. Không đưa N hoặc M vào danh sách cần sắp xếp. Giả định định dạng đầu vào hợp lệ và dữ liệu vừa bộ nhớ.
+
+\subsection{2023--2024 -- Câu 2: Copy nhiều file/thư mục với tiến độ (7 điểm)}
+
+\textbf{Yêu cầu:} Người dùng chọn nhiều nguồn (file hoặc thư mục) và vị trí đích. Copy toàn bộ nội dung, giữ cấu trúc thư mục và hiển thị phần trăm hoàn thành.
+
+\textbf{Giải pháp:} JFileChooser chọn nguồn/đích; duyệt đệ quy tính tổng dung lượng; SwingWorker copy từng buffer và cập nhật progress. Mỗi nguồn được copy thành một đối tượng có tên tương ứng tại thư mục đích.
+
+\begin{lstlisting}[language=Java]
+class CopyApp extends JFrame {
+    JButton start = new JButton("Select and Copy");
+    JProgressBar bar = new JProgressBar(0, 100);
+
+    CopyApp() {
+        setTitle("File Copier");
+        setSize(450, 150);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        bar.setStringPainted(true);
+        add(start, BorderLayout.NORTH);
+        add(bar, BorderLayout.CENTER);
+        start.addActionListener(e -> choose());
+        setVisible(true);
+    }
+
+    void choose() {
+        JFileChooser fc = new JFileChooser();
+        fc.setMultiSelectionEnabled(true);
+        fc.setFileSelectionMode(
+            JFileChooser.FILES_AND_DIRECTORIES);
+        if (fc.showOpenDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        File[] sources = fc.getSelectedFiles();
+        if (sources.length == 0) return;
+
+        JFileChooser dc = new JFileChooser();
+        dc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (dc.showOpenDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        copyAll(sources, dc.getSelectedFile());
+    }
+
+    void copyAll(File[] sources, File folder) {
+        start.setEnabled(false);
+        bar.setValue(0);
+
+        SwingWorker<Void, Void> w =
+            new SwingWorker<Void, Void>() {
+            long total, copied;
+
+            File[] children(File f) throws Exception {
+                File[] a = f.listFiles();
+                if (a == null)
+                    throw new IOException("Cannot list " + f);
+                return a;
+            }
+
+            long size(File f) throws Exception {
+                if (Files.isSymbolicLink(f.toPath()))
+                    throw new IOException("Symbolic link");
+
+                if (f.isFile()) return f.length();
+                if (!f.isDirectory())
+                    throw new IOException("Invalid source");
+
+                long sum = 0;
+                for (File child : children(f))
+                    sum += size(child);
+                return sum;
+            }
+
+            void copy(File src, File dst) throws Exception {
+                if (src.isDirectory()) {
+                    Files.createDirectory(dst.toPath());
+                    for (File child : children(src))
+                        copy(child, new File(dst, child.getName()));
+                    return;
+                }
+
+                try (InputStream in = new FileInputStream(src);
+                     OutputStream out = Files.newOutputStream(
+                         dst.toPath(), StandardOpenOption.CREATE_NEW,
+                         StandardOpenOption.WRITE)) {
+                    byte[] b = new byte[4096];
+                    int n;
+                    while ((n = in.read(b)) != -1) {
+                        out.write(b, 0, n);
+                        copied += n;
+                        if (total > 0)
+                            setProgress((int) Math.min(
+                                99, copied * 100.0 / total));
+                    }
+                }
+            }
+
+            protected Void doInBackground() throws Exception {
+                Set<Path> targets = new HashSet<>();
+                if (!folder.isDirectory())
+                    throw new IOException("Invalid folder");
+
+                // Check all targets before copying.
+                for (File src : sources) {
+                    Path s = src.getCanonicalFile().toPath();
+                    Path d = new File(folder, src.getName())
+                                 .getCanonicalFile().toPath();
+
+                    if (d.startsWith(s) || Files.exists(d)
+                            || !targets.add(d))
+                        throw new IOException("Invalid target");
+                    total += size(src);
+                }
+                for (File src : sources)
+                    copy(src, new File(folder, src.getName()));
+
+                setProgress(100);
+                return null;
+            }
+
+            protected void done() {
+                try {
+                    get();
+                    bar.setValue(100);
+                    JOptionPane.showMessageDialog(
+                        CopyApp.this, "Completed");
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(
+                        CopyApp.this, "Copy failed");
+                }
+                start.setEnabled(true);
+            }
+        };
+
+        w.addPropertyChangeListener(e -> {
+            if ("progress".equals(e.getPropertyName()))
+                bar.setValue((Integer) e.getNewValue());
+        });
+        w.execute();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new CopyApp());
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý:} Giả định cây nguồn không thay đổi trong lúc copy. Từ chối symbolic link, đích nằm trong nguồn, tên đích trùng hoặc đích đã tồn tại. File/thư mục rỗng vẫn hoàn thành 100. Nếu copy thất bại giữa chừng, một phần dữ liệu ở đích có thể đã được tạo.
+
+\subsection{2024--2025: GUI Client nhập thông tin sinh viên, Server lưu file}
+
+\textbf{Yêu cầu:} Client có giao diện nhập mã số sinh viên, tên, ngày sinh, giới tính, địa chỉ thường trú, số điện thoại. Server lưu thông tin vào dssv.dat, kiểm tra trùng mã và hỗ trợ nhiều Client cùng lúc.
+
+\textbf{Thiết kế:}
+\begin{itemize}
+    \item MSSV và số điện thoại là String để giữ số 0 ở đầu; ngày sinh dạng chuỗi dd/MM/yyyy.
+    \item Giao thức TCP: Client gửi 6 chuỗi đúng thứ tự bằng writeUTF(); Server gửi một chuỗi OK, DUPLICATE hoặc ERROR.
+    \item File dssv.dat: số lượng bản ghi (int), sau đó mỗi bản ghi gồm 6 chuỗi UTF cùng thứ tự.
+    \item Server nạp dữ liệu khi khởi động; một StudentStore dùng chung cho mọi client-handler. Đồng bộ hóa kiểm tra trùng và lưu file trong cùng phương thức synchronized.
+\end{itemize}
+
+\textbf{Student.java (dùng chung ở Client và Server)}
+\begin{lstlisting}[language=Java]
+class Student {
+    String id, name, dob, gender, address, phone;
+
+    Student(String id, String name, String dob,
+            String gender, String address, String phone) {
+        this.id = id;
+        this.name = name;
+        this.dob = dob;
+        this.gender = gender;
+        this.address = address;
+        this.phone = phone;
+    }
+
+    void write(DataOutputStream out) throws Exception {
+        out.writeUTF(id);
+        out.writeUTF(name);
+        out.writeUTF(dob);
+        out.writeUTF(gender);
+        out.writeUTF(address);
+        out.writeUTF(phone);
+    }
+
+    static Student read(DataInputStream in) throws Exception {
+        return new Student(in.readUTF(), in.readUTF(),
+                           in.readUTF(), in.readUTF(),
+                           in.readUTF(), in.readUTF());
+    }
+}
+\end{lstlisting}
+
+\textbf{Server.java}
+\begin{lstlisting}[language=Java]
+class StudentStore {
+    Map<String, Student> records = new HashMap<>();
+    Path file = Paths.get("dssv.dat").toAbsolutePath();
+
+    void load() throws Exception {
+        if (!Files.exists(file)) return;
+        try (DataInputStream in = new DataInputStream(
+                Files.newInputStream(file))) {
+            int n = in.readInt();
+            for (int i = 0; i < n; i++) {
+                Student s = Student.read(in);
+                records.put(s.id, s);
+            }
+        }
+    }
+
+    synchronized boolean add(Student s) throws Exception {
+        if (records.containsKey(s.id)) return false;
+
+        // Write a replacement file before committing to memory.
+        Path temp = Files.createTempFile(file.getParent(),
+                                        "dssv", ".tmp");
+        try {
+            try (DataOutputStream out = new DataOutputStream(
+                    Files.newOutputStream(temp))) {
+                out.writeInt(records.size() + 1);
+                for (Student x : records.values())
+                    x.write(out);
+                s.write(out);
+            }
+            Files.move(temp, file,
+                       StandardCopyOption.REPLACE_EXISTING);
+            records.put(s.id, s);
+            return true;
+        } finally {
+            Files.deleteIfExists(temp);
+        }
+    }
+}
+
+class Server {
+    static StudentStore store = new StudentStore();
+
+    static void handle(Socket socket) {
+        try (Socket s = socket) {
+            DataInputStream in =
+                new DataInputStream(s.getInputStream());
+            DataOutputStream out =
+                new DataOutputStream(s.getOutputStream());
+
+            Student st = Student.read(in);
+
+            String result;
+            try {
+                result = store.add(st) ? "OK" : "DUPLICATE";
+            } catch (Exception e) {
+                result = "ERROR";
+            }
+
+            out.writeUTF(result);
+            out.flush();
+        } catch (Exception e) {
+            System.out.println("Client error");
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        store.load();
+
+        try (ServerSocket server = new ServerSocket(8888)) {
+            while (true) {
+                Socket s = server.accept();
+                new Thread(() -> handle(s)).start();
+            }
+        }
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java}
+\begin{lstlisting}[language=Java]
+class Client extends JFrame {
+    JTextField id = new JTextField();
+    JTextField name = new JTextField();
+    JTextField dob = new JTextField();
+    JComboBox<String> gender = new JComboBox<>(
+        new String[]{"Male", "Female", "Other"});
+    JTextField address = new JTextField();
+    JTextField phone = new JTextField();
+
+    JButton submit = new JButton("Add student");
+    JLabel status = new JLabel("Ready");
+
+    Client() {
+        setTitle("Student Registration");
+        setSize(450, 350);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLayout(new GridLayout(0, 2));
+
+        add(new JLabel("Student ID")); add(id);
+        add(new JLabel("Name")); add(name);
+        add(new JLabel("Date of birth (dd/MM/yyyy)")); add(dob);
+        add(new JLabel("Gender")); add(gender);
+        add(new JLabel("Permanent address")); add(address);
+        add(new JLabel("Phone")); add(phone);
+        add(submit); add(status);
+
+        submit.addActionListener(e -> send());
+        setVisible(true);
+    }
+
+    void send() {
+        Student st = new Student(
+            id.getText().trim(), name.getText().trim(),
+            dob.getText().trim(),
+            (String) gender.getSelectedItem(),
+            address.getText().trim(), phone.getText().trim());
+
+        if (st.id.isEmpty() || st.name.isEmpty() ||
+            st.dob.isEmpty() || st.address.isEmpty() ||
+            st.phone.isEmpty()) {
+            status.setText("Missing information");
+            return;
+        }
+
+        submit.setEnabled(false);
+        status.setText("Sending...");
+
+        new SwingWorker<String, Void>() {
+            protected String doInBackground() throws Exception {
+                try (Socket s = new Socket("localhost", 8888)) {
+                    DataInputStream in =
+                        new DataInputStream(s.getInputStream());
+                    DataOutputStream out =
+                        new DataOutputStream(s.getOutputStream());
+
+                    st.write(out);
+                    out.flush();
+                    return in.readUTF();
+                }
+            }
+
+            protected void done() {
+                try {
+                    String result = get();
+                    if ("OK".equals(result))
+                        status.setText("Accepted");
+                    else if ("DUPLICATE".equals(result))
+                        status.setText("Duplicate student ID");
+                    else
+                        status.setText("Save failed");
+                } catch (Exception e) {
+                    status.setText("Connection error");
+                }
+                submit.setEnabled(true);
+            }
+        }.execute();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Client());
+    }
+}
+\end{lstlisting}
+
+\textbf{Điểm quan trọng:}
+\begin{itemize}
+    \item Cả hai chương trình dùng cùng Student.java; thứ tự writeUTF()/readUTF() phải giống nhau ở socket và file.
+    \item Server chỉ trả OK sau khi lưu thành công. Nếu trùng MSSV, không ghi file.
+    \item Synchronized bảo vệ toàn bộ thao tác kiểm tra trùng ID, ghi file và cập nhật Map. Client không tự quyết định ID có trùng hay không.
+    \item Mẫu kiểm tra trường rỗng, không kiểm tra đầy đủ định dạng ngày sinh/số điện thoại (đề chỉ yêu cầu kiểm tra trùng MSSV). File tạm tránh ghi trực tiếp đè file hiện có trước khi tạo xong dữ liệu mới; không đảm bảo phục hồi sau mọi sự cố hệ thống.
+\end{itemize}
