@@ -1,0 +1,1205 @@
+\section{Java I/O -- Tổng quan}
+
+\subsection{Khái niệm cơ bản}
+
+Stream là luồng truyền dữ liệu giữa chương trình Java và nguồn hoặc đích dữ liệu, chẳng hạn như file, console hoặc socket.
+
+\begin{itemize}
+    \item \textbf{Byte Stream:} Xử lý dữ liệu theo byte, phù hợp với file nhị phân, hình ảnh và dữ liệu truyền qua mạng. Hai lớp cơ sở là InputStream và OutputStream.
+    \item \textbf{Character Stream:} Xử lý dữ liệu theo ký tự, phù hợp với văn bản. Hai lớp cơ sở là Reader và Writer.
+    \item \textbf{Stream Wrapping:} Bao bọc một stream bằng stream khác để bổ sung chức năng như buffering, chuyển đổi ký tự, xử lý kiểu dữ liệu hoặc đối tượng.
+\end{itemize}
+
+Mọi thao tác I/O vật lý trên file hoặc mạng cuối cùng đều thực hiện trên byte.
+
+\subsection{Các lớp I/O quan trọng}
+
+\begin{itemize}
+    \item \texttt{Scanner}: Đọc và phân tích dữ liệu nhập từ bàn phím.
+
+    \item \texttt{FileInputStream / FileOutputStream}: Đọc và ghi byte trực tiếp từ file.
+
+    \item \texttt{FileReader / FileWriter}: Đọc và ghi văn bản từ file.
+
+    \item \texttt{InputStreamReader / OutputStreamWriter}: Chuyển đổi giữa byte stream và character stream.
+
+    \item \texttt{BufferedInputStream / BufferedOutputStream}: Sử dụng bộ đệm để giảm số lần thực hiện I/O vật lý.
+
+    \item \texttt{BufferedReader / BufferedWriter}: Đọc, ghi văn bản với bộ đệm; hỗ trợ đọc hoặc ghi theo dòng.
+
+    \item \texttt{PrintWriter}: Ghi văn bản thuận tiện thông qua print() và println().
+
+    \item \texttt{DataInputStream / DataOutputStream}: Đọc, ghi các kiểu dữ liệu như int, double, boolean và chuỗi dưới dạng nhị phân.
+
+    \item \texttt{ObjectInputStream / ObjectOutputStream}: Đọc, ghi toàn bộ đối tượng Java thông qua serialization.
+
+    \item \texttt{RandomAccessFile}: Đọc, ghi dữ liệu tại vị trí byte bất kỳ trong file.
+
+    \item \texttt{File}: Biểu diễn đường dẫn, kiểm tra thuộc tính và quản lý file hoặc thư mục.
+\end{itemize}
+
+\subsection{Mối quan hệ giữa các lớp}
+
+\begin{itemize}
+    \item File stream kết nối trực tiếp với file.
+    \item Buffered stream bao bọc stream khác để tăng hiệu quả I/O.
+    \item Data stream bao bọc byte stream để xử lý các kiểu dữ liệu.
+    \item Object stream bao bọc byte stream để xử lý đối tượng.
+    \item Socket cung cấp InputStream và OutputStream, có thể được bao bọc bởi các lớp I/O tương tự như khi làm việc với file.
+    \item RandomAccessFile không thuộc cây kế thừa InputStream hoặc OutputStream; hỗ trợ cả đọc, ghi và thay đổi vị trí con trỏ.
+\end{itemize}
+
+\subsection{Các quyết định khi triển khai}
+
+\begin{itemize}
+    \item \textbf{Text hay Binary:} Chọn character stream hoặc byte stream.
+    \item \textbf{Nguồn/đích dữ liệu:} File, console hay socket.
+    \item \textbf{Biểu diễn dữ liệu:} Văn bản, kiểu dữ liệu nhị phân hoặc đối tượng Java.
+    \item \textbf{Overwrite hay Append:} Ghi đè nội dung cũ hoặc ghi tiếp vào cuối file.
+    \item \textbf{Sequential hay Random Access:} Đọc lần lượt hoặc truy cập trực tiếp vị trí cần thiết.
+    \item \textbf{Giao thức truyền dữ liệu:} Bên gửi và bên nhận phải thống nhất kiểu dữ liệu, thứ tự và cách xác định điểm kết thúc.
+    \item \textbf{Blocking I/O:} Các thao tác I/O chậm nên thực hiện trên background thread để tránh làm treo giao diện Swing.
+\end{itemize}
+
+\subsection{Các quy tắc quan trọng}
+
+\begin{itemize}
+    \item read() trả về -1 khi gặp EOF.
+    \item readLine() trả về null khi gặp EOF.
+    \item read(buffer) trả về số byte hoặc ký tự thực tế đã đọc.
+    \item flush(): Đẩy dữ liệu đang nằm trong bộ đệm đầu ra.
+    \item close(): Đóng stream và giải phóng tài nguyên.
+    \item Try-with-resources tự động đóng tài nguyên khi kết thúc khối lệnh.
+    \item Khi sử dụng Data Stream, thứ tự và kiểu dữ liệu đọc phải khớp với thứ tự và kiểu dữ liệu ghi.
+    \item Khi sử dụng Object Stream, các đối tượng cần lưu phải hỗ trợ Serializable.
+\end{itemize}
+
+
+\section{Java I/O -- Các mẫu triển khai}
+
+% ==================================================
+% GENERAL CASES
+% ==================================================
+
+\subsection{Đọc console và đọc/ghi file văn bản}
+
+\textbf{Áp dụng:} Nhập dữ liệu, đọc file văn bản, ghi kết quả, xử lý từng dòng dữ liệu.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    public static void main(String[] args) throws Exception {
+        Scanner sc = new Scanner(System.in);
+
+        String name = sc.nextLine();
+        int age = Integer.parseInt(sc.nextLine());
+
+        // Write file
+        PrintWriter out = new PrintWriter(
+            new FileWriter("data.txt")
+        );
+
+        out.println(name + "\t" + age);
+        out.close();
+
+        // Read file
+        BufferedReader in = new BufferedReader(
+            new FileReader("data.txt")
+        );
+
+        String line;
+
+        while ((line = in.readLine()) != null) {
+            String[] p = line.split("\t");
+
+            String n = p[0];
+            int a = Integer.parseInt(p[1]);
+
+            System.out.println(n + " " + a);
+        }
+
+        in.close();
+    }
+}
+\end{lstlisting}
+
+Một số biến thể:
+
+\begin{lstlisting}[language=Java]
+// Console input using BufferedReader
+BufferedReader in = new BufferedReader(
+    new InputStreamReader(System.in)
+);
+
+// Overwrite
+new FileWriter("data.txt");
+
+// Append
+new FileWriter("data.txt", true);
+
+// Count words in a non-empty line
+int words = line.trim().split("\\s+").length;
+\end{lstlisting}
+
+
+\subsection{Đọc, quản lý và lưu danh sách đối tượng}
+
+\textbf{Áp dụng:} Quản lý sinh viên, sản phẩm, nhân viên, danh bạ; thêm, xóa, sửa, tìm kiếm và lưu file.
+
+\begin{lstlisting}[language=Java]
+class Student {
+    int id;
+    String name;
+    double score;
+
+    Student(int id, String name, double score) {
+        this.id = id;
+        this.name = name;
+        this.score = score;
+    }
+}
+
+class Manager {
+    ArrayList<Student> list = new ArrayList<>();
+
+    void load(String path) throws Exception {
+        BufferedReader in = new BufferedReader(
+            new FileReader(path)
+        );
+
+        list.clear();
+        String line;
+
+        while ((line = in.readLine()) != null) {
+            String[] p = line.split("\t");
+
+            list.add(new Student(
+                Integer.parseInt(p[0]),
+                p[1],
+                Double.parseDouble(p[2])
+            ));
+        }
+
+        in.close();
+    }
+
+    Student find(int id) {
+        for (Student s : list)
+            if (s.id == id) return s;
+
+        return null;
+    }
+
+    void add(Student s) {
+        if (find(s.id) == null)
+            list.add(s);
+    }
+
+    void update(int id, String name, double score) {
+        Student s = find(id);
+
+        if (s != null) {
+            s.name = name;
+            s.score = score;
+        }
+    }
+
+    void delete(int id) {
+        Student s = find(id);
+        if (s != null) list.remove(s);
+    }
+
+    void save(String path) throws Exception {
+        PrintWriter out = new PrintWriter(
+            new FileWriter(path)
+        );
+
+        for (Student s : list)
+            out.println(
+                s.id + "\t" + s.name + "\t" + s.score
+            );
+
+        out.close();
+    }
+}
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        Manager m = new Manager();
+
+        m.load("students.txt");
+
+        m.add(new Student(101, "Student A", 9));
+        m.update(101, "New Name", 10);
+        m.delete(102);
+
+        // Sort by score
+        m.list.sort(
+            Comparator.comparingDouble(s -> s.score)
+        );
+
+        m.save("students.txt");
+    }
+}
+\end{lstlisting}
+
+
+\subsection{Sao chép và so sánh file nhị phân}
+
+\textbf{Áp dụng:} Sao chép hình ảnh, tài liệu hoặc file bất kỳ; kiểm tra hai file có nội dung giống nhau.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    static void copy(String src, String dest)
+            throws Exception {
+
+        FileInputStream in = new FileInputStream(src);
+        FileOutputStream out = new FileOutputStream(dest);
+
+        byte[] buffer = new byte[4096];
+        int n;
+
+        while ((n = in.read(buffer)) != -1)
+            out.write(buffer, 0, n);
+
+        in.close();
+        out.close();
+    }
+
+    static boolean compare(String a, String b)
+            throws Exception {
+
+        try (
+            FileInputStream in1 = new FileInputStream(a);
+            FileInputStream in2 = new FileInputStream(b)
+        ) {
+            long pos = 0;
+
+            while (true) {
+                int x = in1.read();
+                int y = in2.read();
+
+                if (x != y) {
+                    System.out.println("Different at " + pos);
+                    return false;
+                }
+
+                if (x == -1) return true;
+                pos++;
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        copy("source.jpg", "copy.jpg");
+
+        System.out.println(
+            compare("source.jpg", "copy.jpg")
+        );
+    }
+}
+\end{lstlisting}
+
+Luôn sử dụng write(buffer, 0, n) vì lần đọc cuối có thể không lấp đầy buffer.
+
+
+\subsection{Đọc/ghi các kiểu dữ liệu nhị phân}
+
+\textbf{Áp dụng:} Lưu dữ liệu có cấu trúc hoặc truyền các tham số giữa client và server.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    public static void main(String[] args) throws Exception {
+
+        // Write
+        DataOutputStream out = new DataOutputStream(
+            new FileOutputStream("data.dat")
+        );
+
+        out.writeInt(101);
+        out.writeUTF("Student A");
+        out.writeDouble(9.5);
+        out.writeBoolean(true);
+
+        out.close();
+
+        // Read in the same order
+        DataInputStream in = new DataInputStream(
+            new FileInputStream("data.dat")
+        );
+
+        int id = in.readInt();
+        String name = in.readUTF();
+        double score = in.readDouble();
+        boolean passed = in.readBoolean();
+
+        in.close();
+
+        System.out.println(
+            id + " " + name + " " + score + " " + passed
+        );
+    }
+}
+\end{lstlisting}
+
+Các cặp phương thức tương ứng:
+
+\begin{itemize}
+    \item int: writeInt() / readInt().
+    \item double: writeDouble() / readDouble().
+    \item float: writeFloat() / readFloat().
+    \item long: writeLong() / readLong().
+    \item boolean: writeBoolean() / readBoolean().
+    \item String: writeUTF() / readUTF().
+\end{itemize}
+
+Khi lưu nhiều bản ghi, có thể ghi số lượng bản ghi trước, sau đó ghi từng bản ghi. Bên đọc sẽ đọc số lượng trước để xác định số lần lặp.
+
+
+\subsection{Serialization -- Lưu và đọc toàn bộ đối tượng}
+
+\textbf{Áp dụng:} Lưu đối tượng hoặc danh sách đối tượng mà không cần ghi từng thuộc tính.
+
+\begin{lstlisting}[language=Java]
+class Student implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    int id;
+    String name;
+
+    Student(int id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+}
+
+class Main {
+    public static void main(String[] args) throws Exception {
+        ArrayList<Student> list = new ArrayList<>();
+
+        list.add(new Student(101, "Student A"));
+        list.add(new Student(102, "Student B"));
+
+        // Save entire list
+        ObjectOutputStream out = new ObjectOutputStream(
+            new FileOutputStream("students.dat")
+        );
+
+        out.writeObject(list);
+        out.close();
+
+        // Load entire list
+        ObjectInputStream in = new ObjectInputStream(
+            new FileInputStream("students.dat")
+        );
+
+        ArrayList<Student> result =
+            (ArrayList<Student>) in.readObject();
+
+        in.close();
+
+        for (Student s : result)
+            System.out.println(s.name);
+    }
+}
+\end{lstlisting}
+
+Các đối tượng được lưu phải hỗ trợ Serializable. Chỉ deserialize dữ liệu từ nguồn đáng tin cậy.
+
+
+\subsection{RandomAccessFile -- Truy cập trực tiếp vị trí trong file}
+
+\textbf{Áp dụng:} Đọc hoặc cập nhật một bản ghi có kích thước cố định mà không cần ghi lại toàn bộ file.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    public static void main(String[] args) throws Exception {
+        RandomAccessFile f =
+            new RandomAccessFile("data.dat", "rw");
+
+        f.setLength(0);
+
+        f.writeInt(10);
+        f.writeInt(20);
+        f.writeInt(30);
+
+        // Read third integer
+        f.seek(2 * 4L);
+        System.out.println(f.readInt());
+
+        // Update second integer
+        f.seek(1 * 4L);
+        f.writeInt(99);
+
+        // Append
+        f.seek(f.length());
+        f.writeInt(40);
+
+        f.close();
+    }
+}
+\end{lstlisting}
+
+Kích thước dữ liệu trong các phương thức ghi kiểu nguyên thủy:
+int/float = 4 byte; double/long = 8 byte;
+char/short = 2 byte; byte/boolean = 1 byte.
+
+Ví dụ một bản ghi gồm int id và double score:
+
+\begin{lstlisting}[language=Java]
+f.seek(index * 12L);      // Beginning of record
+f.seek(index * 12L + 4);  // Position of score
+\end{lstlisting}
+
+
+\subsection{Client--Server -- Truyền văn bản}
+
+\textbf{Áp dụng:} Chat, tìm kiếm, xử lý yêu cầu hoặc giao tiếp theo câu lệnh.
+
+\textbf{Server.java}
+
+\begin{lstlisting}[language=Java]
+class Server {
+    public static void main(String[] args) throws Exception {
+        ServerSocket server = new ServerSocket(8888);
+        Socket s = server.accept();
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(s.getInputStream())
+        );
+
+        PrintWriter out = new PrintWriter(
+            s.getOutputStream(), true
+        );
+
+        String request;
+
+        while ((request = in.readLine()) != null) {
+            if (request.equals("exit")) break;
+
+            // Processing logic
+            out.println(request.toUpperCase());
+        }
+
+        s.close();
+        server.close();
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java}
+
+\begin{lstlisting}[language=Java]
+class Client {
+    public static void main(String[] args) throws Exception {
+        Socket s = new Socket("localhost", 8888);
+
+        BufferedReader in = new BufferedReader(
+            new InputStreamReader(s.getInputStream())
+        );
+
+        PrintWriter out = new PrintWriter(
+            s.getOutputStream(), true
+        );
+
+        Scanner sc = new Scanner(System.in);
+
+        while (true) {
+            String request = sc.nextLine();
+            out.println(request);
+
+            if (request.equals("exit")) break;
+
+            String response = in.readLine();
+            if (response == null) break;
+
+            System.out.println(response);
+        }
+
+        s.close();
+    }
+}
+\end{lstlisting}
+
+PrintWriter với tham số true tự động flush khi gọi println(). Bên nhận sử dụng readLine() nên bên gửi cần gửi ký tự kết thúc dòng.
+
+
+\subsection{Client--Server -- Truyền dữ liệu nhị phân}
+
+\textbf{Áp dụng:} Gửi nhiều tham số có kiểu dữ liệu xác định và nhận kết quả xử lý.
+
+\textbf{Server.java}
+
+\begin{lstlisting}[language=Java]
+class Server {
+    public static void main(String[] args) throws Exception {
+        ServerSocket server = new ServerSocket(8888);
+        Socket s = server.accept();
+
+        DataInputStream in =
+            new DataInputStream(s.getInputStream());
+
+        DataOutputStream out =
+            new DataOutputStream(s.getOutputStream());
+
+        int a = in.readInt();
+        int b = in.readInt();
+
+        out.writeInt(a + b);
+        out.flush();
+
+        s.close();
+        server.close();
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java}
+
+\begin{lstlisting}[language=Java]
+class Client {
+    public static void main(String[] args) throws Exception {
+        Socket s = new Socket("localhost", 8888);
+
+        DataInputStream in =
+            new DataInputStream(s.getInputStream());
+
+        DataOutputStream out =
+            new DataOutputStream(s.getOutputStream());
+
+        out.writeInt(10);
+        out.writeInt(20);
+        out.flush();
+
+        System.out.println(in.readInt());
+
+        s.close();
+    }
+}
+\end{lstlisting}
+
+
+\subsection{Client--Server -- Truyền file}
+
+\textbf{Áp dụng:} Upload, download hoặc sao chép file giữa hai máy.
+
+Giao thức: Bên gửi truyền kích thước file trước, sau đó truyền đúng số byte của file.
+
+\textbf{Server.java -- Receiver}
+
+\begin{lstlisting}[language=Java]
+class Server {
+    public static void main(String[] args) throws Exception {
+        ServerSocket server = new ServerSocket(8888);
+        Socket s = server.accept();
+
+        DataInputStream in =
+            new DataInputStream(s.getInputStream());
+
+        long remaining = in.readLong();
+
+        FileOutputStream out =
+            new FileOutputStream("received.jpg");
+
+        byte[] buffer = new byte[4096];
+
+        while (remaining > 0) {
+            int n = in.read(buffer, 0,
+                (int) Math.min(buffer.length, remaining));
+
+            if (n == -1) throw new EOFException();
+
+            out.write(buffer, 0, n);
+            remaining -= n;
+        }
+
+        out.close();
+        s.close();
+        server.close();
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java -- Sender}
+
+\begin{lstlisting}[language=Java]
+class Client {
+    public static void main(String[] args) throws Exception {
+        Socket s = new Socket("localhost", 8888);
+
+        DataOutputStream out =
+            new DataOutputStream(s.getOutputStream());
+
+        File file = new File("photo.jpg");
+        FileInputStream in = new FileInputStream(file);
+
+        // Send file size
+        out.writeLong(file.length());
+
+        // Send file content
+        byte[] buffer = new byte[4096];
+        int n;
+
+        while ((n = in.read(buffer)) != -1)
+            out.write(buffer, 0, n);
+
+        out.flush();
+        in.close();
+        s.close();
+    }
+}
+\end{lstlisting}
+
+Để download thay vì upload, đảo vai trò sender và receiver.
+
+
+\subsection{Quản lý file và thư mục}
+
+\textbf{Áp dụng:} Kiểm tra file, tạo thư mục, liệt kê file và lấy thông tin file.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    public static void main(String[] args) throws Exception {
+        File f = new File("data.txt");
+
+        if (f.exists()) {
+            System.out.println(f.getName());
+            System.out.println(f.length());
+            System.out.println(f.getAbsolutePath());
+        }
+
+        File dir = new File("uploads");
+        dir.mkdirs();
+
+        File[] files = dir.listFiles();
+
+        if (files != null) {
+            for (File file : files)
+                System.out.println(file.getName());
+        }
+
+        File newFile = new File(dir, "test.txt");
+        newFile.createNewFile();
+        newFile.delete();
+    }
+}
+\end{lstlisting}
+
+Các phương thức quan trọng: exists(), isFile(), isDirectory(), lastModified(), length(), listFiles(), mkdirs(), delete().
+
+
+\subsection{Swing -- Đọc và ghi file văn bản}
+
+\textbf{Áp dụng:} Ứng dụng có giao diện cho phép mở file, chỉnh sửa nội dung và lưu file.
+
+\begin{lstlisting}[language=Java]
+class Editor extends JFrame {
+    JTextArea area = new JTextArea();
+
+    Editor() {
+        setTitle("Editor");
+        setSize(500, 400);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JButton open = new JButton("Open");
+        JButton save = new JButton("Save");
+
+        JPanel panel = new JPanel();
+        panel.add(open);
+        panel.add(save);
+
+        add(panel, BorderLayout.NORTH);
+        add(new JScrollPane(area), BorderLayout.CENTER);
+
+        open.addActionListener(e -> openFile());
+        save.addActionListener(e -> saveFile());
+
+        setVisible(true);
+    }
+
+    void openFile() {
+        JFileChooser fc = new JFileChooser();
+
+        if (fc.showOpenDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        try (FileReader r =
+                new FileReader(fc.getSelectedFile())) {
+
+            area.read(r, null);
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Read error");
+        }
+    }
+
+    void saveFile() {
+        JFileChooser fc = new JFileChooser();
+
+        if (fc.showSaveDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        try (FileWriter w =
+                new FileWriter(fc.getSelectedFile())) {
+
+            area.write(w);
+
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "Save error");
+        }
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new Editor());
+    }
+}
+\end{lstlisting}
+
+Các thao tác file lớn hoặc kết nối server nên được thực hiện bằng SwingWorker hoặc background thread.
+
+
+% ==================================================
+% EXAM TRENDS AND TARGETED CASES
+% ==================================================
+
+\subsection{Các dạng bài thường gặp theo đề thi 2020--2025}
+
+Dựa trên phân tích năm đề thi từ năm học 2020--2021 đến 2024--2025:
+
+\begin{itemize}
+    \item \textbf{5/5 đề:} GUI, file I/O hoặc quản lý file, xử lý nền.
+    \item \textbf{4/5 đề:} Thực hiện nhiều tác vụ đồng thời.
+    \item \textbf{2/5 đề:} Giao tiếp TCP Client--Server.
+    \item \textbf{2/5 đề:} Download dữ liệu từ URL.
+    \item \textbf{2/5 đề:} Duyệt thư mục.
+    \item \textbf{2/5 đề:} Xử lý dữ liệu có cấu trúc.
+    \item \textbf{2/5 đề:} Hiển thị tiến độ xử lý.
+\end{itemize}
+
+Các dạng bài liên quan đến I/O theo từng năm:
+
+\begin{itemize}
+    \item \textbf{2020--2021:} Download từ URL, trích xuất liên kết và thống kê.
+    \item \textbf{2021--2022:} Client--Server theo dõi thư mục từ xa.
+    \item \textbf{2022--2023:} Ứng dụng download nhiều tác vụ.
+    \item \textbf{2023--2024:} Đọc, sắp xếp, ghi số nguyên nhị phân và sao chép thư mục đệ quy.
+    \item \textbf{2024--2025:} Client gửi thông tin sinh viên, server kiểm tra trùng ID và lưu dssv.dat.
+\end{itemize}
+
+Do đó, cần đặc biệt ưu tiên các mẫu triển khai sau.
+
+
+\subsection{Dạng đề thi: Download file từ URL}
+
+\textbf{Áp dụng:} Đề 2020--2021 và 2022--2023.
+
+Thay FileInputStream bằng input stream lấy từ URL. Phần đọc buffer và ghi file không thay đổi.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    static void download(String address, String dest)
+            throws Exception {
+
+        URL url = new URL(address);
+        InputStream in = url.openStream();
+
+        FileOutputStream out = new FileOutputStream(dest);
+
+        byte[] buffer = new byte[4096];
+        int n;
+
+        while ((n = in.read(buffer)) != -1)
+            out.write(buffer, 0, n);
+
+        in.close();
+        out.close();
+    }
+
+    public static void main(String[] args) throws Exception {
+        download(
+            "https://example.com/",
+            "page.html"
+        );
+    }
+}
+\end{lstlisting}
+
+Nếu cần lấy kích thước file hoặc các thông tin kết nối:
+
+\begin{lstlisting}[language=Java]
+URLConnection conn = url.openConnection();
+
+long size = conn.getContentLengthLong();
+InputStream in = conn.getInputStream();
+\end{lstlisting}
+
+Kích thước trả về có thể là -1 nếu server không cung cấp thông tin.
+
+
+\subsection{Dạng đề thi: Duyệt và sao chép thư mục đệ quy}
+
+\textbf{Áp dụng:} Các bài toán quản lý thư mục, theo dõi file hoặc sao chép thư mục trong đề 2021--2022 và 2023--2024.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    static void copyFile(File src, File dest)
+            throws Exception {
+
+        FileInputStream in = new FileInputStream(src);
+        FileOutputStream out = new FileOutputStream(dest);
+
+        byte[] buffer = new byte[4096];
+        int n;
+
+        while ((n = in.read(buffer)) != -1)
+            out.write(buffer, 0, n);
+
+        in.close();
+        out.close();
+    }
+
+    static void copyDirectory(File src, File dest)
+            throws Exception {
+
+        if (src.isDirectory()) {
+            dest.mkdirs();
+
+            File[] files = src.listFiles();
+
+            if (files == null) return;
+
+            for (File f : files) {
+                File target =
+                    new File(dest, f.getName());
+
+                copyDirectory(f, target);
+            }
+        } else {
+            copyFile(src, dest);
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        copyDirectory(
+            new File("source"),
+            new File("destination")
+        );
+    }
+}
+\end{lstlisting}
+
+Để chỉ duyệt thư mục và thống kê thông tin thay vì sao chép:
+
+\begin{lstlisting}[language=Java]
+static void scan(File f) {
+    if (f.isDirectory()) {
+        File[] files = f.listFiles();
+
+        if (files != null)
+            for (File child : files)
+                scan(child);
+    } else {
+        System.out.println(
+            f.getName() + " " + f.length()
+        );
+    }
+}
+\end{lstlisting}
+
+Chọn thư mục đích nằm ngoài cây thư mục nguồn để tránh đệ quy sao chép vô hạn.
+
+
+\subsection{Dạng đề thi: Đọc, sắp xếp và ghi số nguyên nhị phân}
+
+\textbf{Áp dụng:} Dạng bài xuất hiện trong đề 2023--2024.
+
+Giả sử file chứa liên tiếp các số nguyên 4 byte, không có trường số lượng ở đầu file.
+
+\begin{lstlisting}[language=Java]
+class Main {
+    public static void main(String[] args) throws Exception {
+        File file = new File("input.dat");
+
+        ArrayList<Integer> list = new ArrayList<>();
+
+        DataInputStream in = new DataInputStream(
+            new FileInputStream(file)
+        );
+
+        // Each integer occupies 4 bytes
+        long n = file.length() / 4;
+
+        for (long i = 0; i < n; i++)
+            list.add(in.readInt());
+
+        in.close();
+
+        // Processing
+        Collections.sort(list);
+
+        DataOutputStream out = new DataOutputStream(
+            new FileOutputStream("output.dat")
+        );
+
+        for (int value : list)
+            out.writeInt(value);
+
+        out.close();
+    }
+}
+\end{lstlisting}
+
+Nếu đề quy định số lượng phần tử nằm ở đầu file, thay cách xác định n bằng readInt() và ghi lại số lượng trước khi ghi các phần tử.
+
+
+\subsection{Dạng đề thi: Client gửi sinh viên, Server kiểm tra trùng ID và lưu file}
+
+\textbf{Áp dụng:} Dạng bài 2024--2025, kết hợp Client--Server, dữ liệu có cấu trúc, lưu file và đồng bộ hóa.
+
+Mẫu sau sử dụng file nhị phân có số lượng bản ghi ở đầu file; có thể thay đổi theo định dạng đề yêu cầu.
+
+\textbf{Server.java}
+
+\begin{lstlisting}[language=Java]
+class Student {
+    int id;
+    String name;
+    double score;
+
+    Student(int id, String name, double score) {
+        this.id = id;
+        this.name = name;
+        this.score = score;
+    }
+}
+
+class Server {
+    static ArrayList<Student> list = new ArrayList<>();
+
+    static void load() throws Exception {
+        File file = new File("dssv.dat");
+        if (!file.exists()) return;
+
+        DataInputStream in = new DataInputStream(
+            new FileInputStream(file)
+        );
+
+        int n = in.readInt();
+
+        for (int i = 0; i < n; i++) {
+            list.add(new Student(
+                in.readInt(),
+                in.readUTF(),
+                in.readDouble()
+            ));
+        }
+
+        in.close();
+    }
+
+    static synchronized boolean add(Student s)
+            throws Exception {
+
+        // Check duplicate ID
+        for (Student x : list)
+            if (x.id == s.id) return false;
+
+        list.add(s);
+
+        // Save entire list
+        DataOutputStream out = new DataOutputStream(
+            new FileOutputStream("dssv.dat")
+        );
+
+        out.writeInt(list.size());
+
+        for (Student x : list) {
+            out.writeInt(x.id);
+            out.writeUTF(x.name);
+            out.writeDouble(x.score);
+        }
+
+        out.close();
+        return true;
+    }
+
+    static void handle(Socket s) {
+        try {
+            DataInputStream in =
+                new DataInputStream(s.getInputStream());
+
+            DataOutputStream out =
+                new DataOutputStream(s.getOutputStream());
+
+            Student student = new Student(
+                in.readInt(),
+                in.readUTF(),
+                in.readDouble()
+            );
+
+            boolean success = add(student);
+
+            out.writeBoolean(success);
+            out.flush();
+
+            s.close();
+
+        } catch (Exception e) {
+            System.out.println(e.getMessage());
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        load();
+
+        ServerSocket server = new ServerSocket(8888);
+
+        while (true) {
+            Socket s = server.accept();
+
+            new Thread(() -> handle(s)).start();
+        }
+    }
+}
+\end{lstlisting}
+
+\textbf{Client.java}
+
+\begin{lstlisting}[language=Java]
+class Client {
+    public static void main(String[] args) throws Exception {
+        Scanner sc = new Scanner(System.in);
+
+        int id = Integer.parseInt(sc.nextLine());
+        String name = sc.nextLine();
+        double score = Double.parseDouble(sc.nextLine());
+
+        Socket s = new Socket("localhost", 8888);
+
+        DataInputStream in =
+            new DataInputStream(s.getInputStream());
+
+        DataOutputStream out =
+            new DataOutputStream(s.getOutputStream());
+
+        out.writeInt(id);
+        out.writeUTF(name);
+        out.writeDouble(score);
+        out.flush();
+
+        boolean success = in.readBoolean();
+
+        System.out.println(
+            success ? "Accepted" : "Duplicate ID"
+        );
+
+        s.close();
+    }
+}
+\end{lstlisting}
+
+Synchronized đảm bảo các client không đồng thời thực hiện thao tác kiểm tra ID và cập nhật danh sách.
+
+
+\subsection{Dạng đề thi: File I/O kết hợp SwingWorker và ProgressBar}
+
+\textbf{Áp dụng:} Các dạng bài download, sao chép file hoặc xử lý file lớn có giao diện và hiển thị tiến độ.
+
+\begin{lstlisting}[language=Java]
+class CopyFrame extends JFrame {
+    JButton start = new JButton("Start");
+    JProgressBar bar = new JProgressBar(0, 100);
+
+    CopyFrame() {
+        setSize(400, 120);
+        setLayout(new FlowLayout());
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        bar.setStringPainted(true);
+
+        add(start);
+        add(bar);
+
+        start.addActionListener(e -> copy());
+        setVisible(true);
+    }
+
+    void copy() {
+        start.setEnabled(false);
+        bar.setValue(0);
+
+        SwingWorker<Void, Void> worker =
+                new SwingWorker<Void, Void>() {
+
+            protected Void doInBackground()
+                    throws Exception {
+
+                File src = new File("source.jpg");
+
+                long total = src.length();
+                long copied = 0;
+
+                FileInputStream in =
+                    new FileInputStream(src);
+
+                FileOutputStream out =
+                    new FileOutputStream("copy.jpg");
+
+                byte[] buffer = new byte[4096];
+                int n;
+
+                while ((n = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, n);
+                    copied += n;
+
+                    if (total > 0)
+                        setProgress(
+                            (int) (copied * 100.0 / total)
+                        );
+                }
+
+                in.close();
+                out.close();
+
+                setProgress(100);
+                return null;
+            }
+
+            protected void done() {
+                try {
+                    get();
+                    JOptionPane.showMessageDialog(
+                        CopyFrame.this, "Completed"
+                    );
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(
+                        CopyFrame.this, "Error"
+                    );
+                }
+
+                start.setEnabled(true);
+            }
+        };
+
+        worker.addPropertyChangeListener(e -> {
+            if ("progress".equals(e.getPropertyName()))
+                bar.setValue((Integer) e.getNewValue());
+        });
+
+        worker.execute();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new CopyFrame());
+    }
+}
+\end{lstlisting}
+
+Mối liên hệ giữa các thành phần:
+
+\begin{itemize}
+    \item ActionListener: Nhận sự kiện và khởi tạo worker.
+    \item doInBackground(): Thực hiện thao tác I/O trên background thread.
+    \item setProgress(): Gửi thông tin tiến độ.
+    \item PropertyChangeListener: Cập nhật ProgressBar.
+    \item done(): Xử lý kết quả và cập nhật giao diện khi worker hoàn thành.
+\end{itemize}

@@ -2,16 +2,21 @@
 
 ## Build
 
-With a LaTeX distribution that includes `latexmk`:
+Install MiKTeX (or another LaTeX distribution with XeLaTeX) and the
+Times New Roman font. Allow MiKTeX to install missing packages when prompted.
+Build twice from the project directory so the table of contents is up to date:
 
 ```powershell
-latexmk -pdf main.tex
+xelatex -interaction=nonstopmode -halt-on-error main.tex
+xelatex -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-Or build with pdfLaTeX directly:
+In VS Code, install the LaTeX Workshop extension and use its Build command;
+the workspace recipe runs XeLaTeX twice. Alternatively, with `latexmk` and
+Perl installed:
 
 ```powershell
-pdflatex main.tex
+latexmk -xelatex main.tex
 ```
 
 The output is `main.pdf`. The starter uses standard LaTeX packages and a
@@ -23,7 +28,7 @@ Java code styling, and helper commands.
 Add unlimited topic fragments under `topics/` and include them in `main.tex`
 with `\input{topics/name}`. For a separate sheet or PDF, make another root-level
 entry file (for example `collections.tex`) with its own document title and
-selected topic inputs. Build it with `latexmk -pdf collections.tex`; it uses the
+selected topic inputs. Build it with `latexmk -xelatex collections.tex`; it uses the
 same shared style. See [topics/README.md](topics/README.md).
 
 Available helpers: `\term{...}` highlights a term, `\code{...}` formats inline
