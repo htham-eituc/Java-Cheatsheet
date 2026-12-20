@@ -1,0 +1,406 @@
+\section{File Management -- Tổng quan}
+
+\subsection{File, Path và Files}
+
+\begin{itemize}
+    \item \texttt{java.io.File}: Biểu diễn đường dẫn đến tập tin hoặc thư mục. Tạo đối tượng File không tự tạo tập tin trên đĩa. Dùng để kiểm tra thuộc tính, duyệt thư mục, tạo và xóa.
+    \item \texttt{java.nio.file.Path}: Biểu diễn đường dẫn; hỗ trợ nối, chuẩn hóa, so sánh đường dẫn.
+    \item \texttt{java.nio.file.Files}: Các phương thức static để thao tác với Path, như copy, move, delete, kiểm tra thuộc tính.
+    \item \texttt{FileInputStream/FileOutputStream}: Đọc/ghi nội dung nhị phân. File và Path không trực tiếp đọc/ghi nội dung.
+    \item \texttt{JFileChooser}: Cho phép người dùng chọn tập tin/thư mục trên giao diện Swing.
+\end{itemize}
+
+\subsection{Các phương thức thường dùng}
+
+\begin{itemize}
+    \item \texttt{new File(path)}, \texttt{new File(parent, name)}: Tạo đối tượng biểu diễn đường dẫn.
+    \item \texttt{exists()}, \texttt{isFile()}, \texttt{isDirectory()}: Kiểm tra tồn tại và loại đối tượng.
+    \item \texttt{getName()}, \texttt{getPath()}, \texttt{getAbsolutePath()}, \texttt{getParentFile()}: Lấy thông tin đường dẫn.
+    \item \texttt{length()}, \texttt{lastModified()}: Kích thước tập tin (byte) và thời điểm sửa đổi gần nhất (ms). Không dùng length() để tính tổng kích thước thư mục.
+    \item \texttt{list()}: Danh sách tên trực tiếp bên trong thư mục.
+    \item \texttt{listFiles()}: Danh sách File trực tiếp bên trong thư mục; trả null nếu không phải thư mục hoặc gặp lỗi I/O.
+    \item \texttt{mkdir()}: Tạo một thư mục; \texttt{mkdirs()}: Tạo cả các thư mục cha còn thiếu.
+    \item \texttt{createNewFile()}, \texttt{delete()}, \texttt{renameTo()}: Tạo, xóa, đổi tên/di chuyển; kiểm tra giá trị trả về. delete() chỉ xóa được thư mục rỗng.
+    \item \texttt{file.toPath()}, \texttt{path.toFile()}: Chuyển đổi qua lại.
+    \item \texttt{Files.copy()}, \texttt{Files.move()}, \texttt{Files.deleteIfExists()}: Thao tác tập tin qua Path; có thể ném exception khi thất bại.
+\end{itemize}
+
+\subsection{Duyệt cây thư mục và xử lý đệ quy}
+
+Một thư mục chứa nhiều tập tin và thư mục con. Với mỗi File:
+\begin{itemize}
+    \item Là tập tin: xử lý trực tiếp (đếm, lấy kích thước, copy, tìm kiếm).
+    \item Là thư mục: duyệt listFiles(), gọi đệ quy trên từng phần tử.
+    \item Copy: tạo thư mục đích trước, sau đó copy các con vào đúng thư mục tương ứng.
+    \item Xóa: xóa tất cả phần tử con trước, rồi mới xóa thư mục cha.
+\end{itemize}
+
+Các mẫu dưới đây giả định cây thư mục thông thường, quyền đọc/ghi hợp lệ, không có symbolic link và không có tiến trình khác đồng thời thay đổi cây trong lúc copy. Không chọn thư mục đích nằm trong nguồn.
+
+\subsection{Giám sát thay đổi tập tin/thư mục}
+
+\begin{itemize}
+    \item Snapshot: lưu thông tin đường dẫn, loại đối tượng, kích thước, thời điểm sửa đổi bằng HashMap ở một thời điểm.
+    \item Lặp định kỳ, tạo snapshot mới và so sánh với snapshot cũ. Có ở mới nhưng không ở cũ: thêm; ngược lại: xóa; cùng đường dẫn nhưng khác thuộc tính: chỉnh sửa.
+    \item Metadata không phát hiện chắc chắn mọi thay đổi nội dung. Nếu cần kiểm tra chính xác hơn, tính hash nội dung từng file (tốn I/O).
+    \item \texttt{WatchService}: nhận sự kiện tạo, xóa, chỉnh sửa; phải đăng ký từng thư mục nếu muốn theo dõi cả cây, xử lý thư mục mới và sự kiện OVERFLOW.
+\end{itemize}
+
+\subsection{Copy và hiển thị tiến độ trên Swing}
+
+\begin{itemize}
+    \item Tính tổng số byte cần copy bằng cách duyệt đệ quy toàn bộ nguồn.
+    \item Đọc từng buffer từ InputStream, ghi vào OutputStream và cộng số byte đã xử lý.
+    \item Progress = số byte đã copy / tổng số byte $\times 100$. Nếu tổng bằng 0, hiển thị 100 khi hoàn thành.
+    \item Thực hiện copy trong \texttt{SwingWorker.doInBackground()}; dùng \texttt{setProgress()} và PropertyChangeListener để cập nhật JProgressBar trên EDT.
+    \item Không dùng Files.copy() đơn lẻ nếu phải cập nhật tiến độ chi tiết theo từng buffer.
+\end{itemize}
+
+\section{File Management -- Các mẫu triển khai}
+
+% ==================================================
+% BASIC FILE OPERATIONS
+% ==================================================
+\subsection{Các thao tác cơ bản với File và Files}
+
+\textbf{Áp dụng:} Tạo, kiểm tra, liệt kê, copy, đổi tên, xóa file. Ví dụ dùng thư mục tạm mới để không ghi đè dữ liệu có sẵn.
+
+\begin{lstlisting}[language=Java]
+class FileDemo {
+    public static void main(String[] args) throws Exception {
+        File dir = Files.createTempDirectory("demo").toFile();
+        File f = new File(dir, "a.txt");
+        f.createNewFile();
+
+        System.out.println(f.exists());
+        System.out.println(f.isFile());
+        System.out.println(f.getAbsolutePath());
+        System.out.println(f.length());
+        System.out.println(f.lastModified());
+
+        File[] children = dir.listFiles();
+        if (children != null)
+            for (File child : children)
+                System.out.println(child.getName());
+
+        Path src = f.toPath();
+        Path copy = new File(dir, "b.txt").toPath();
+        Path moved = new File(dir, "c.txt").toPath();
+
+        Files.copy(src, copy);
+        Files.move(copy, moved);
+        Files.deleteIfExists(moved);
+        Files.deleteIfExists(src);
+        Files.deleteIfExists(dir.toPath());
+    }
+}
+\end{lstlisting}
+
+Files.copy() và Files.move() mặc định không ghi đè đích đã tồn tại; nếu đề yêu cầu ghi đè, thêm StandardCopyOption.REPLACE\_EXISTING. Copy một thư mục bằng Files.copy() không tự copy cây thư mục con.
+
+\subsection{Duyệt đệ quy: liệt kê, tìm kiếm và tính tổng dung lượng}
+
+\textbf{Áp dụng:} Tìm file theo phần mở rộng, tính tổng kích thước thư mục để chuẩn bị cho ProgressBar.
+
+\begin{lstlisting}[language=Java]
+class FileTree {
+    static void walk(File f, String ext) {
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children == null) return;
+            for (File child : children)
+                walk(child, ext);
+        } else if (f.isFile() &&
+                   f.getName().endsWith(ext)) {
+            System.out.println(f.getAbsolutePath());
+        }
+    }
+
+    static long size(File f) throws Exception {
+        if (f.isFile()) return f.length();
+        if (!f.isDirectory())
+            throw new IOException("Invalid path");
+
+        long total = 0;
+        File[] children = f.listFiles();
+        if (children == null)
+            throw new IOException("Cannot read directory");
+
+        for (File child : children)
+            total += size(child);
+        return total;
+    }
+
+    public static void main(String[] args) throws Exception {
+        File root = new File(".");
+        walk(root, ".txt");
+        System.out.println(size(root));
+    }
+}
+\end{lstlisting}
+
+Đổi điều kiện endsWith() thành contains(), equals() hoặc bỏ điều kiện để liệt kê mọi file. Sử dụng long thay int để lưu tổng số byte.
+
+\subsection{Copy toàn bộ cây thư mục bằng đệ quy}
+
+\textbf{Áp dụng:} Copy một file hoặc thư mục sang vị trí mới, không cần GUI/tiến độ. Đích là đường dẫn của đối tượng mới, không phải thư mục cha.
+
+\begin{lstlisting}[language=Java]
+class TreeCopy {
+    static void copy(File src, File dst) throws Exception {
+        if (src.isDirectory()) {
+            Files.createDirectory(dst.toPath());
+            File[] children = src.listFiles();
+            if (children == null)
+                throw new IOException("Cannot list");
+
+            for (File child : children) {
+                File target = new File(dst, child.getName());
+                copy(child, target);
+            }
+        } else {
+            Files.copy(src.toPath(), dst.toPath());
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        File src = new File("source").getCanonicalFile();
+        File dst = new File("destination").getCanonicalFile();
+        if (dst.toPath().startsWith(src.toPath()))
+            throw new IOException("Invalid destination");
+        copy(src, dst);
+    }
+}
+\end{lstlisting}
+
+Ví dụ copy source thành destination; thư mục cha của destination phải tồn tại và đích chưa tồn tại. Nếu cần xóa cây, áp dụng cùng kiểu đệ quy, nhưng gọi Files.delete() sau vòng lặp xử lý các con. Nếu lỗi giữa chừng, một phần dữ liệu đích có thể đã được tạo.
+
+% ==================================================
+% EXAM 2021-2022
+% ==================================================
+\subsection{Dạng đề 2021--2022: Giám sát thay đổi thư mục}
+
+\textbf{Áp dụng:} Chụp snapshot của toàn bộ cây thư mục, phát hiện thêm, xóa và chỉnh sửa. Đây là phần xử lý File Management tại máy được giám sát; phần truyền dữ liệu và quản lý nhiều kết nối xem Networking/Multithreading.
+
+\begin{lstlisting}[language=Java]
+class FolderMonitor {
+    static void scan(File f, Map<String, String> m)
+            throws Exception {
+        if (!f.exists()) return;
+
+        // Key: path; value: type, size, modification time
+        String info = f.isDirectory() + ":" +
+                      f.length() + ":" + f.lastModified();
+        m.put(f.getAbsolutePath(), info);
+
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children == null)
+                throw new IOException("Cannot list");
+            for (File child : children)
+                scan(child, m);
+        }
+    }
+
+    static Map<String, String> snapshot(File root)
+            throws Exception {
+        Map<String, String> m = new HashMap<>();
+        scan(root, m);
+        return m;
+    }
+
+    static List<String> compare(Map<String, String> oldMap,
+                               Map<String, String> newMap) {
+        List<String> changes = new ArrayList<>();
+
+        for (String path : newMap.keySet()) {
+            if (!oldMap.containsKey(path))
+                changes.add("ADD: " + path);
+            else if (!newMap.get(path).equals(oldMap.get(path)))
+                changes.add("MODIFY: " + path);
+        }
+        for (String path : oldMap.keySet())
+            if (!newMap.containsKey(path))
+                changes.add("DELETE: " + path);
+
+        return changes;
+    }
+
+    public static void main(String[] args) throws Exception {
+        File root = new File("monitor").getAbsoluteFile();
+        Map<String, String> oldMap = snapshot(root);
+
+        while (true) {
+            Thread.sleep(1000);
+            Map<String, String> newMap = snapshot(root);
+
+            for (String change : compare(oldMap, newMap))
+                System.out.println(change);
+
+            oldMap = newMap;
+        }
+    }
+}
+\end{lstlisting}
+
+\textbf{Ghép với client-server:}
+\begin{itemize}
+    \item Server gửi đường dẫn thư mục mà người dùng chọn; Client nhận đường dẫn rồi tạo File tương ứng trên máy mình.
+    \item Client dùng snapshot() và compare() trong thread giám sát, gửi danh sách thay đổi về Server thay vì in ra console.
+    \item Server có handler riêng cho từng client. Handler nhận thông báo và cập nhật GUI qua SwingUtilities.invokeLater().
+    \item Mỗi client có snapshot riêng; khi đổi thư mục thì tạo snapshot ban đầu mới. Nếu cần phát hiện thay đổi nội dung mà metadata không đổi, so sánh hash.
+\end{itemize}
+
+% ==================================================
+% EXAM 2023-2024
+% ==================================================
+\subsection{Dạng đề 2023--2024: GUI copy nhiều file/thư mục có tiến độ}
+
+\textbf{Yêu cầu:} Chọn nhiều file/thư mục, chọn thư mục đích, copy tất cả và hiển thị phần trăm hoàn thành. Mẫu đầy đủ kết hợp JFileChooser, đệ quy, byte stream và SwingWorker.
+
+\begin{lstlisting}[language=Java]
+class CopyApp extends JFrame {
+    JButton button = new JButton("Select and Copy");
+    JProgressBar bar = new JProgressBar(0, 100);
+
+    CopyApp() {
+        setTitle("File Copier");
+        setSize(400, 130);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        bar.setStringPainted(true);
+
+        add(button, BorderLayout.NORTH);
+        add(bar, BorderLayout.CENTER);
+        button.addActionListener(e -> select());
+        setVisible(true);
+    }
+
+    void select() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setMultiSelectionEnabled(true);
+        chooser.setFileSelectionMode(
+            JFileChooser.FILES_AND_DIRECTORIES);
+        if (chooser.showOpenDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        File[] sources = chooser.getSelectedFiles();
+        if (sources.length == 0) return;
+
+        JFileChooser dest = new JFileChooser();
+        dest.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+        if (dest.showOpenDialog(this)
+                != JFileChooser.APPROVE_OPTION) return;
+
+        startCopy(sources, dest.getSelectedFile());
+    }
+
+    void startCopy(File[] sources, File folder) {
+        button.setEnabled(false);
+        bar.setValue(0);
+
+        SwingWorker<Void, Void> worker =
+            new SwingWorker<Void, Void>() {
+            long total = 0, copied = 0;
+
+            File[] children(File f) throws Exception {
+                File[] a = f.listFiles();
+                if (a == null)
+                    throw new IOException("Cannot list");
+                return a;
+            }
+
+            long size(File f) throws Exception {
+                if (f.isFile()) return f.length();
+                if (!f.isDirectory())
+                    throw new IOException("Invalid source");
+
+                long sum = 0;
+                for (File child : children(f))
+                    sum += size(child);
+                return sum;
+            }
+
+            void copy(File src, File dst) throws Exception {
+                if (src.isDirectory()) {
+                    Files.createDirectory(dst.toPath());
+                    for (File child : children(src))
+                        copy(child, new File(dst, child.getName()));
+                    return;
+                }
+
+                try (InputStream in = new FileInputStream(src);
+                     OutputStream out = Files.newOutputStream(
+                         dst.toPath(), StandardOpenOption.CREATE_NEW,
+                         StandardOpenOption.WRITE)) {
+
+                    byte[] b = new byte[4096];
+                    int n;
+                    while ((n = in.read(b)) != -1) {
+                        out.write(b, 0, n);
+                        copied += n;
+
+                        if (total > 0)
+                            setProgress((int) Math.min(
+                                99, copied * 100.0 / total));
+                    }
+                }
+            }
+
+            protected Void doInBackground() throws Exception {
+                // Validate all destinations before copying.
+                Set<Path> targets = new HashSet<>();
+
+                for (File src : sources) {
+                    Path s = src.getCanonicalFile().toPath();
+                    Path d = new File(folder, src.getName())
+                                 .getCanonicalFile().toPath();
+
+                    if (d.startsWith(s) || Files.exists(d)
+                            || !targets.add(d))
+                        throw new IOException("Invalid destination");
+
+                    total += size(src);
+                }
+
+                for (File src : sources)
+                    copy(src, new File(folder, src.getName()));
+
+                setProgress(100);
+                return null;
+            }
+
+            protected void done() {
+                try {
+                    get(); // Check background errors
+                    bar.setValue(100);
+                    JOptionPane.showMessageDialog(
+                        CopyApp.this, "Completed");
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(
+                        CopyApp.this, "Copy failed");
+                }
+                button.setEnabled(true);
+            }
+        };
+
+        worker.addPropertyChangeListener(e -> {
+            if ("progress".equals(e.getPropertyName()))
+                bar.setValue((Integer) e.getNewValue());
+        });
+        worker.execute();
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new CopyApp());
+    }
+}
+\end{lstlisting}
+
+\textbf{Lưu ý khi đi thi:}
+\begin{itemize}
+    \item JFileChooser chọn nhiều nguồn bằng FILES\_AND\_DIRECTORIES và getSelectedFiles(); chọn đích bằng DIRECTORIES\_ONLY.
+    \item size() và copy() có thể dùng lại cho một file, một thư mục hoặc danh sách nguồn.
+    \item Không ghi đè file có sẵn; báo lỗi nếu đích trùng, nằm trong nguồn hoặc không hợp lệ. Lỗi khi copy có thể để lại một phần dữ liệu ở đích.
+    \item Giữ tiến độ tối đa 99 khi đang ghi, chỉ đặt 100 sau khi hoàn thành toàn bộ công việc, kể cả file rỗng/thư mục rỗng.
+    \item Q1 của đề 2023--2024 (đọc hai file nhị phân, sắp xếp và ghi kết quả) xem phần Java I/O: DataInputStream, DataOutputStream và Arrays.sort().
+\end{itemize}
